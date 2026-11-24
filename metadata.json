@@ -1,0 +1,6 @@
+{
+  "name": "OficioPro",
+  "description": "Plataforma SaaS de presupuestos, trabajos recurrentes, lista de materiales y control de cobros para trabajadores de oficios y servicios.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
