@@ -547,21 +547,37 @@ function verifyMercadoPagoSignature(req: Request, resourceId: string): boolean {
   let v1 = '';
   for (const part of signatureHeader.split(',')) {
     const [rawKey, ...rest] = part.split('=');
-    const key = rawKey?.trim();
+    const key = rawKey?.trim().toLowerCase();
     const val = rest.join('=').trim();
     if (key === 'ts') ts = val;
-    if (key === 'v1') v1 = val;
+    if (key === 'v1') v1 = val.toLowerCase();
   }
 
   if (!ts || !v1) return false;
 
-  const manifest = `id:${resourceId};request-id:${xRequestId};ts:${ts};`;
-  const expected = crypto.createHmac('sha256', secret).update(manifest).digest('hex');
+  const queryDataId = String(req.query['data.id'] || req.query.id || '').trim();
+  const candidateIds = Array.from(
+    new Set(
+      [
+        resourceId,
+        resourceId.toLowerCase(),
+        queryDataId,
+        queryDataId.toLowerCase(),
+      ].filter(Boolean)
+    )
+  );
 
   const sigBuf = Buffer.from(v1, 'utf8');
-  const expBuf = Buffer.from(expected, 'utf8');
-  if (sigBuf.length !== expBuf.length) return false;
-  return crypto.timingSafeEqual(sigBuf, expBuf);
+  for (const idCandidate of candidateIds) {
+    const manifest = `id:${idCandidate};request-id:${xRequestId};ts:${ts};`;
+    const expected = crypto.createHmac('sha256', secret).update(manifest).digest('hex');
+    const expBuf = Buffer.from(expected, 'utf8');
+    if (sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf)) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 async function startServer() {
@@ -1177,7 +1193,143 @@ async function startServer() {
     }
   );
 
-  app.post('/api/webhooks/mercadopago', async (req: Request, res: Response) => {
+  async function applySubscriptionStatusToProfile(params: {
+    userId: string;
+    planTier: 'pro' | 'business';
+    approved: boolean;
+    mpStatus: string;
+    preapprovalId?: string;
+  }) {
+    const adminClient = createSupabaseAdminClient();
+    const sbClient = adminClient ?? createSupabaseAnonClient();
+    if (!sbClient) return;
+
+    if (!adminClient) {
+      console.warn(
+        'Mercado Pago webhook: SUPABASE_SERVICE_ROLE_KEY no está configurada; RLS puede bloquear la actualización de profiles.'
+      );
+    }
+
+    if (params.approved) {
+      const updatePayload: Record<string, string> = {
+        plan_tier: params.planTier,
+        plan_status: 'active',
+      };
+      if (params.preapprovalId) {
+        updatePayload.mp_preapproval_id = params.preapprovalId;
+      }
+      const { error } = await sbClient
+        .from('profiles')
+        .update(updatePayload)
+        .eq('user_id', params.userId);
+      if (error) {
+        console.error('Supabase webhook profile update error:', error.message);
+      }
+    } else if (
+      params.mpStatus === 'paused' ||
+      params.mpStatus === 'cancelled' ||
+      params.mpStatus === 'refunded' ||
+      params.mpStatus === 'charged_back'
+    ) {
+      const updatePayload: Record<string, string> = {
+        plan_tier: 'free',
+        plan_status: 'canceled',
+      };
+      if (params.preapprovalId) {
+        updatePayload.mp_preapproval_id = params.preapprovalId;
+      }
+      const { error } = await sbClient
+        .from('profiles')
+        .update(updatePayload)
+        .eq('user_id', params.userId);
+      if (error) {
+        console.error('Supabase webhook profile cancel error:', error.message);
+      }
+    }
+  }
+
+  async function processPreapprovalWebhook(mpToken: string, preapprovalId: string) {
+    const mpRes = await fetch(
+      `https://api.mercadopago.com/preapproval/${encodeURIComponent(preapprovalId)}`,
+      {
+        headers: { Authorization: `Bearer ${mpToken}` },
+      }
+    );
+    if (!mpRes.ok) return;
+
+    const mpData = (await mpRes.json().catch(() => ({}))) as Record<string, unknown>;
+    const extRef = parseExternalReference(mpData.external_reference);
+    if (!extRef) return;
+
+    const mpStatus = String(mpData.status || '').toLowerCase();
+    const approved = await isPreapprovalApproved(mpToken, preapprovalId, mpData);
+    await applySubscriptionStatusToProfile({
+      userId: extRef.userId,
+      planTier: extRef.planTier,
+      approved,
+      mpStatus,
+      preapprovalId,
+    });
+  }
+
+  async function processPaymentWebhook(
+    mpToken: string,
+    paymentId: string,
+    isAuthorizedPayment: boolean
+  ) {
+    const endpoint = isAuthorizedPayment
+      ? `https://api.mercadopago.com/authorized_payments/${encodeURIComponent(paymentId)}`
+      : `https://api.mercadopago.com/v1/payments/${encodeURIComponent(paymentId)}`;
+
+    const mpRes = await fetch(endpoint, {
+      headers: { Authorization: `Bearer ${mpToken}` },
+    });
+    if (!mpRes.ok) return;
+
+    const payData = (await mpRes.json().catch(() => ({}))) as Record<string, unknown>;
+    const metadata = (payData.metadata && typeof payData.metadata === 'object'
+      ? payData.metadata
+      : {}) as Record<string, unknown>;
+    const nestedPayment = (payData.payment && typeof payData.payment === 'object'
+      ? payData.payment
+      : {}) as Record<string, unknown>;
+
+    const linkedPreapprovalId = String(
+      payData.preapproval_id || metadata.preapproval_id || ''
+    ).trim();
+
+    if (linkedPreapprovalId && /^[a-zA-Z0-9_-]{4,100}$/.test(linkedPreapprovalId)) {
+      await processPreapprovalWebhook(mpToken, linkedPreapprovalId);
+      return;
+    }
+
+    const extRef = parseExternalReference(
+      payData.external_reference || nestedPayment.external_reference
+    );
+    if (!extRef) return;
+
+    const payStatus = String(
+      nestedPayment.status || payData.status || ''
+    ).toLowerCase();
+    const approved = payStatus === 'approved' || payStatus === 'processed';
+
+    await applySubscriptionStatusToProfile({
+      userId: extRef.userId,
+      planTier: extRef.planTier,
+      approved,
+      mpStatus: payStatus,
+    });
+  }
+
+  function handleMercadoPagoWebhookGet(_req: Request, res: Response) {
+    res.status(200).json({
+      ok: true,
+      endpoint: '/api/webhooks/mercadopago',
+      message: 'Webhook de Mercado Pago activo. Enviá notificaciones vía POST.',
+    });
+  }
+
+  async function handleMercadoPagoWebhookPost(req: Request, res: Response) {
     try {
       const mpToken = getMpAccessToken();
       const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
@@ -1191,64 +1343,29 @@ async function startServer() {
 
       const topicOrType = String(
         body.type || body.topic || req.query.type || req.query.topic || ''
-      ).toLowerCase();
+      )
+        .trim()
+        .toLowerCase();
       const resourceId = String(
         dataObj.id || body.id || req.query['data.id'] || req.query.id || ''
       ).trim();
 
-      const isPreapprovalEvent =
-        topicOrType === 'subscription_preapproval' || topicOrType === 'preapproval';
-
-      if (mpToken && isPreapprovalEvent && /^[a-zA-Z0-9_-]{4,100}$/.test(resourceId)) {
-        if (!verifyMercadoPagoSignature(req, resourceId)) {
-          console.warn('Mercado Pago webhook: firma x-signature inválida, evento omitido.');
-          res.status(200).json({ received: true });
+      if (process.env.MERCADOPAGO_WEBHOOK_SECRET?.trim()) {
+        if (!resourceId || !verifyMercadoPagoSignature(req, resourceId)) {
+          console.warn('Mercado Pago webhook: firma x-signature inválida.');
+          res.status(401).json({ error: 'Firma de webhook inválida.' });
           return;
         }
+      }
 
-        const mpRes = await fetch(
-          `https://api.mercadopago.com/preapproval/${encodeURIComponent(resourceId)}`,
-          {
-            headers: { Authorization: `Bearer ${mpToken}` },
-          }
-        );
-
-        if (mpRes.ok) {
-          const mpData = (await mpRes.json().catch(() => ({}))) as Record<string, unknown>;
-          const extRef = parseExternalReference(mpData.external_reference);
-          if (extRef) {
-            const mpStatus = String(mpData.status || '').toLowerCase();
-            const approved = await isPreapprovalApproved(mpToken, resourceId, mpData);
-            const sbClient = createSupabaseAdminClient() ?? createSupabaseAnonClient();
-
-            if (sbClient) {
-              if (approved) {
-                const { error } = await sbClient
-                  .from('profiles')
-                  .update({
-                    plan_tier: extRef.planTier,
-                    plan_status: 'active',
-                    mp_preapproval_id: resourceId,
-                  })
-                  .eq('user_id', extRef.userId);
-                if (error) {
-                  console.error('Supabase webhook profile update error:', error.message);
-                }
-              } else if (mpStatus === 'paused' || mpStatus === 'cancelled') {
-                const { error } = await sbClient
-                  .from('profiles')
-                  .update({
-                    plan_tier: 'free',
-                    plan_status: 'canceled',
-                    mp_preapproval_id: resourceId,
-                  })
-                  .eq('user_id', extRef.userId);
-                if (error) {
-                  console.error('Supabase webhook profile cancel error:', error.message);
-                }
-              }
-            }
-          }
+      const isValidId = /^[a-zA-Z0-9_-]{4,100}$/.test(resourceId);
+      if (mpToken && isValidId) {
+        if (topicOrType === 'subscription_preapproval' || topicOrType === 'preapproval') {
+          await processPreapprovalWebhook(mpToken, resourceId);
+        } else if (topicOrType === 'subscription_authorized_payment') {
+          await processPaymentWebhook(mpToken, resourceId, true);
+        } else if (topicOrType === 'payment') {
+          await processPaymentWebhook(mpToken, resourceId, false);
         }
       }
     } catch (err) {
@@ -1256,7 +1373,14 @@ async function startServer() {
     }
 
     res.status(200).json({ received: true });
-  });
+  }
+
+  app.get('/api/webhooks/mercadopago', handleMercadoPagoWebhookGet);
+  app.post('/api/webhooks/mercadopago', handleMercadoPagoWebhookPost);
+  app.get('/api/webhooks/mercado-pago', handleMercadoPagoWebhookGet);
+  app.post('/api/webhooks/mercado-pago', handleMercadoPagoWebhookPost);
+  app.get('/api/billing/webhook', handleMercadoPagoWebhookGet);
+  app.post('/api/billing/webhook', handleMercadoPagoWebhookPost);
 
   app.get('/api/catalog', authenticateRequest, async (req: AuthedRequest, res: Response) => {
     const userId = req.userId!;
