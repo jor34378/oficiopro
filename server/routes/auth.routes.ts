@@ -7,6 +7,7 @@ import {
   setAuthCookies,
   type AuthedRequest,
 } from '../middleware/auth';
+import { authRateLimiter } from '../middleware/rateLimit';
 import { loginSchema, registerSchema } from '../schemas/auth.schema';
 import {
   ensureProfileForUser,
@@ -17,7 +18,7 @@ import { ENV } from '../config/env';
 
 export const authRouter = Router();
 
-authRouter.post('/auth/register', async (req: Request, res: Response): Promise<void> => {
+authRouter.post('/auth/register', authRateLimiter, async (req: Request, res: Response): Promise<void> => {
   const supabase = createSupabaseAnonClient();
   if (!supabase) {
     res.status(500).json({
@@ -53,13 +54,13 @@ authRouter.post('/auth/register', async (req: Request, res: Response): Promise<v
         res.status(409).json({ error: 'Ya existe una cuenta registrada con ese correo.' });
         return;
       }
-      res.status(400).json({ error: error.message || 'No se pudo completar el registro.' });
+      res.status(400).json({ error: 'No se pudo completar el registro. Verificá los datos ingresados.' });
       return;
     }
 
     const registeredUser = data.user;
     if (!registeredUser) {
-      res.status(500).json({ error: 'No recibimos el usuario desde Supabase Auth.' });
+      res.status(500).json({ error: 'No pudimos completar el registro. Intentá nuevamente.' });
       return;
     }
 
@@ -103,13 +104,14 @@ authRouter.post('/auth/register', async (req: Request, res: Response): Promise<v
         'Cuenta creada. Revisá tu correo electrónico para confirmar tu email y luego iniciá sesión.',
     });
   } catch (err) {
+    console.error('[Auth Register Error]:', err);
     res.status(500).json({
-      error: err instanceof Error ? err.message : 'No pudimos registrar la cuenta.',
+      error: 'No pudimos registrar la cuenta. Intentá nuevamente.',
     });
   }
 });
 
-authRouter.post('/auth/login', async (req: Request, res: Response): Promise<void> => {
+authRouter.post('/auth/login', authRateLimiter, async (req: Request, res: Response): Promise<void> => {
   const supabase = createSupabaseAnonClient();
   if (!supabase) {
     res.status(500).json({
@@ -153,8 +155,9 @@ authRouter.post('/auth/login', async (req: Request, res: Response): Promise<void
       profile: mapProfileRow(profileRow),
     });
   } catch (err) {
+    console.error('[Auth Login Error]:', err);
     res.status(500).json({
-      error: err instanceof Error ? err.message : 'No pudimos iniciar sesión.',
+      error: 'No pudimos iniciar sesión. Intentá nuevamente.',
     });
   }
 });
@@ -186,8 +189,9 @@ async function handleGetMe(req: AuthedRequest, res: Response): Promise<void> {
       profile: mapProfileRow(profileRow),
     });
   } catch (err) {
+    console.error('[Auth Me Error]:', err);
     res.status(500).json({
-      error: err instanceof Error ? err.message : 'No pudimos obtener los datos de la cuenta.',
+      error: 'No pudimos obtener los datos de la cuenta.',
     });
   }
 }

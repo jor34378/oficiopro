@@ -1,4 +1,5 @@
 import { Router, type Request, type Response } from 'express';
+import { generalApiRateLimiter } from '../middleware/rateLimit';
 import { authRouter } from './auth.routes';
 import { profileRouter } from './profile.routes';
 import { catalogRouter } from './catalog.routes';
@@ -7,6 +8,8 @@ import { billingRouter } from './billing.routes';
 import { webhookRouter } from './webhook.routes';
 
 export const apiRouter = Router();
+
+apiRouter.use(generalApiRateLimiter);
 
 apiRouter.use(authRouter);
 apiRouter.use(profileRouter);

@@ -104,12 +104,15 @@ export async function authenticateRequest(
   }
 
   if (usedCookieAuth && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
-    const hasCustomHeader = req.headers['x-requested-with'] === 'XMLHttpRequest';
     const origin = req.headers.origin;
     const host = (req.headers['x-forwarded-host'] || req.headers.host) as string | undefined;
-    const originMatchesHost =
-      origin && host ? origin.endsWith(`://${host}`) || origin === `http://${host}` : false;
-    if (!hasCustomHeader && !originMatchesHost) {
+    const allowedOrigins = host
+      ? ENV.IS_PROD
+        ? [`https://${host}`]
+        : [`https://${host}`, `http://${host}`]
+      : [];
+
+    if (!origin || !allowedOrigins.includes(origin)) {
       res.status(403).json({ error: 'Solicitud bloqueada por verificación de origen.' });
       return;
     }
