@@ -17,6 +17,7 @@ import { BudgetForm } from './components/BudgetForm';
 import { BudgetSummary } from './components/BudgetSummary';
 import { BudgetsView } from './components/BudgetsView';
 import { CatalogView } from './components/CatalogView';
+import { LegalModal, type LegalDocumentTab } from './components/LegalModal';
 import { MaterialsView } from './components/MaterialsView';
 import { NumbersView } from './components/NumbersView';
 import { PlansModal } from './components/PlansModal';
@@ -68,6 +69,7 @@ export default function App() {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [plansModalOpen, setPlansModalOpen] = useState(false);
+  const [legalModalTab, setLegalModalTab] = useState<LegalDocumentTab | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const notify = useCallback(
@@ -457,6 +459,12 @@ export default function App() {
           }}
           onAuthenticated={handleAuthenticated}
           onNotify={notify}
+          onOpenLegal={(tab) => setLegalModalTab(tab)}
+        />
+        <LegalModal
+          open={legalModalTab !== null}
+          initialTab={legalModalTab ?? 'terms'}
+          onClose={() => setLegalModalTab(null)}
         />
         <ToastBanner toasts={toasts} onDismiss={dismissToast} />
       </>
@@ -653,8 +661,8 @@ export default function App() {
         </div>
       )}
 
-      <main className="min-w-0 flex-1 lg:pl-[264px]">
-        <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
+      <main className="flex min-h-screen min-w-0 flex-1 flex-col lg:pl-[264px]">
+        <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-8">
           {activeTab === 'presupuestos' && (
             <>
               {(budgetSubView === 'list' || (budgetSubView === 'summary' && !activeBudget)) && (
@@ -754,6 +762,31 @@ export default function App() {
             />
           )}
         </div>
+
+        <footer className="mt-auto border-t border-slate-200 bg-white/80">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-4 text-xs text-slate-500 sm:px-6 lg:px-8">
+            <span>
+              © {new Date().getFullYear()} OficioPro · Gestión de presupuestos y catálogo para
+              oficios
+            </span>
+            <div className="flex flex-wrap items-center gap-4">
+              <button
+                type="button"
+                onClick={() => setLegalModalTab('terms')}
+                className="font-medium text-slate-600 underline underline-offset-2 hover:text-slate-900"
+              >
+                Términos y Condiciones
+              </button>
+              <button
+                type="button"
+                onClick={() => setLegalModalTab('privacy')}
+                className="font-medium text-slate-600 underline underline-offset-2 hover:text-slate-900"
+              >
+                Política de Privacidad
+              </button>
+            </div>
+          </div>
+        </footer>
       </main>
 
       <PlansModal
@@ -763,6 +796,13 @@ export default function App() {
         onClose={() => setPlansModalOpen(false)}
         onUpdated={(updated) => setProfile(updated)}
         onNotify={(v, t) => notify(v, t)}
+        onOpenLegal={(tab) => setLegalModalTab(tab)}
+      />
+
+      <LegalModal
+        open={legalModalTab !== null}
+        initialTab={legalModalTab ?? 'terms'}
+        onClose={() => setLegalModalTab(null)}
       />
 
       <ToastBanner toasts={toasts} onDismiss={dismissToast} />

@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { ArrowRight, CheckCircle2, Hammer, Lock, Mail, ShieldCheck, User } from 'lucide-react';
 import { api, ApiError, setAuthToken } from '../lib/api';
 import type { AuthUser, Profile } from '../types/budget';
+import type { LegalDocumentTab } from './LegalModal';
 
 interface AuthScreenProps {
   mode: 'login' | 'register';
   onSwitchMode: (mode: 'login' | 'register') => void;
   onAuthenticated: (data: { user: AuthUser; profile: Profile }) => void;
   onNotify: (variant: 'success' | 'error' | 'info', text: string) => void;
+  onOpenLegal: (tab: LegalDocumentTab) => void;
 }
 
 export function AuthScreen({
@@ -15,6 +17,7 @@ export function AuthScreen({
   onSwitchMode,
   onAuthenticated,
   onNotify,
+  onOpenLegal,
 }: AuthScreenProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -130,8 +133,8 @@ export function AuthScreen({
           </ul>
         </div>
 
-        <div className="flex flex-col justify-center px-5 py-8 sm:px-10 lg:col-span-6 lg:px-14">
-          <div className="mx-auto w-full max-w-md">
+        <div className="flex flex-col justify-between px-5 py-8 sm:px-10 lg:col-span-6 lg:px-14">
+          <div className="my-auto mx-auto w-full max-w-md py-4">
             <div className="mb-6 flex rounded-lg border border-slate-200 bg-slate-100 p-1">
               <button
                 type="button"
@@ -271,9 +274,49 @@ export function AuthScreen({
                   </span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
+
+                <p className="pt-1 text-center text-xs leading-relaxed text-slate-500">
+                  Al {mode === 'login' ? 'iniciar sesión' : 'crear tu cuenta'}, aceptás los{' '}
+                  <button
+                    type="button"
+                    onClick={() => onOpenLegal('terms')}
+                    className="font-semibold text-slate-700 underline underline-offset-2 hover:text-emerald-700"
+                  >
+                    Términos y Condiciones
+                  </button>{' '}
+                  y la{' '}
+                  <button
+                    type="button"
+                    onClick={() => onOpenLegal('privacy')}
+                    className="font-semibold text-slate-700 underline underline-offset-2 hover:text-emerald-700"
+                  >
+                    Política de Privacidad
+                  </button>
+                  .
+                </p>
               </form>
             </div>
           </div>
+
+          <footer className="mx-auto mt-6 flex w-full max-w-md flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-slate-200 pt-4 text-xs text-slate-500">
+            <span>© {new Date().getFullYear()} OficioPro</span>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => onOpenLegal('terms')}
+                className="font-medium text-slate-600 underline underline-offset-2 hover:text-slate-900"
+              >
+                Términos y Condiciones
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenLegal('privacy')}
+                className="font-medium text-slate-600 underline underline-offset-2 hover:text-slate-900"
+              >
+                Política de Privacidad
+              </button>
+            </div>
+          </footer>
         </div>
       </div>
     </div>

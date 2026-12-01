@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, Copy, CreditCard, ExternalLink, RefreshCw, X } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
 import { PLAN_DEFINITIONS, type PlanTier, type Profile, formatMoney } from '../types/budget';
+import type { LegalDocumentTab } from './LegalModal';
 
 interface PlansModalProps {
   open: boolean;
@@ -10,6 +11,7 @@ interface PlansModalProps {
   onClose: () => void;
   onUpdated: (profile: Profile) => void;
   onNotify: (variant: 'success' | 'error' | 'info', text: string) => void;
+  onOpenLegal: (tab: LegalDocumentTab) => void;
 }
 
 interface PendingCheckout {
@@ -26,6 +28,7 @@ export function PlansModal({
   onClose,
   onUpdated,
   onNotify,
+  onOpenLegal,
 }: PlansModalProps) {
   const [usdRate, setUsdRate] = useState<number>(profile.usd_to_ars_rate || 1200);
   const [payerEmail, setPayerEmail] = useState<string>(userEmail || profile.email || '');
@@ -338,7 +341,32 @@ export function PlansModal({
           })}
         </div>
 
-        <p className="mt-4 text-center text-xs text-slate-500">
+        <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Pagos procesados por Mercado Pago. Podés cancelar tu suscripción o volver al Plan
+              Gratis en cualquier momento.
+            </span>
+            <div className="flex flex-wrap items-center gap-4">
+              <button
+                type="button"
+                onClick={() => onOpenLegal('terms')}
+                className="font-semibold text-slate-800 underline underline-offset-2 hover:text-emerald-700"
+              >
+                Términos y Condiciones
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenLegal('privacy')}
+                className="font-semibold text-slate-800 underline underline-offset-2 hover:text-emerald-700"
+              >
+                Política de Privacidad
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <p className="mt-3 text-center text-xs text-slate-500">
           Para probar en sandbox sin afectar tu sesión, copiá el link generado y abrilo en una
           ventana de incógnito iniciando sesión con tu usuario Comprador de prueba de Mercado Pago.
         </p>
