@@ -61,7 +61,7 @@ export function NumbersView({
       }
       if (b.status === 'aprobado') {
         totalAprobado += b.total;
-        totalMaterialesPropios += calculateMaterialsCost(b.materials).ownCost;
+        totalMaterialesPropios += calculateMaterialsCost(b.materials, b.materials_mode).ownCost;
         const paid =
           b.anticipo_cobrado && b.anticipo_monto > 0
             ? Math.min(b.anticipo_monto, b.total)
@@ -107,7 +107,7 @@ export function NumbersView({
       'Margen Mano de Obra',
     ];
     const rows = monthBudgets.map((b) => {
-      const matCost = calculateMaterialsCost(b.materials).ownCost;
+      const matCost = calculateMaterialsCost(b.materials, b.materials_mode).ownCost;
       const paidAdvance =
         b.anticipo_cobrado && b.anticipo_monto > 0
           ? Math.min(b.anticipo_monto, b.total)
@@ -174,7 +174,7 @@ export function NumbersView({
         backgroundColor: '#F1F5F9',
       })),
       ...monthBudgets.map((b) => {
-        const matCost = calculateMaterialsCost(b.materials).ownCost;
+        const matCost = calculateMaterialsCost(b.materials, b.materials_mode).ownCost;
         const paidAdvance =
           b.anticipo_cobrado && b.anticipo_monto > 0
             ? Math.min(b.anticipo_monto, b.total)
@@ -410,7 +410,7 @@ export function NumbersView({
                   </thead>
                   <tbody className="divide-y divide-slate-200">
                     {monthBudgets.map((b) => {
-                      const matCost = calculateMaterialsCost(b.materials).ownCost;
+                      const matCost = calculateMaterialsCost(b.materials, b.materials_mode).ownCost;
                       const st = BUDGET_STATUS_META[b.status];
                       return (
                         <tr key={b.id}>
@@ -464,7 +464,7 @@ export function NumbersView({
 
               <div className="divide-y divide-slate-200 md:hidden">
                 {monthBudgets.map((b) => {
-                  const matCost = calculateMaterialsCost(b.materials).ownCost;
+                  const matCost = calculateMaterialsCost(b.materials, b.materials_mode).ownCost;
                   const st = BUDGET_STATUS_META[b.status];
                   return (
                     <div key={b.id} className="space-y-2.5 p-4">

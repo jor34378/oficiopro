@@ -101,6 +101,83 @@ describe('2. Presupuestos y Límites de Planes', () => {
       expect(result.total).toBe(0);
       expect(result.saldo_pendiente).toBe(0);
     });
+
+    it('debe sumar (Subtotal Mano de Obra - Descuento) + Subtotal Materiales en modo with_prices', () => {
+      const result = calculateBudgetFinancials({
+        items: [{ quantity: 2, unit_price: 10000 }], // Mano de obra = 20000
+        materials: [
+          { cantidad: 2, unit_price: 2500, aporta_cliente: false }, // 5000
+          { cantidad: 3, unit_price: 500, aporta_cliente: false }, // 1500
+        ],
+        materials_mode: 'with_prices',
+        discount_amount: 3000, // Descuento solo sobre mano de obra -> 17000
+        incluir_iva: true,
+      });
+
+      // Mano de obra neta = 20000 - 3000 = 17000
+      // Subtotal materiales = 6500
+      // Base imponible (subtotal) = 17000 + 6500 = 23500
+      // IVA 21% de 23500 = 4935
+      // Total = 28435
+      expect(result.labor_subtotal).toBe(20000);
+      expect(result.discount).toBe(3000);
+      expect(result.labor_net).toBe(17000);
+      expect(result.materials_subtotal).toBe(6500);
+      expect(result.subtotal).toBe(23500);
+      expect(result.iva_amount).toBe(4935);
+      expect(result.total).toBe(28435);
+    });
+
+    it('debe aplicar el descuento exclusivamente sobre Mano de Obra sin afectar Subtotal Materiales', () => {
+      const result = calculateBudgetFinancials({
+        items: [{ quantity: 1, unit_price: 5000 }], // Mano de obra = 5000
+        materials: [{ cantidad: 2, unit_price: 3000, aporta_cliente: false }], // Materiales = 6000
+        materials_mode: 'with_prices',
+        discount_amount: 8000, // Supera la mano de obra (5000), nunca descuenta de materiales
+        incluir_iva: false,
+      });
+
+      expect(result.labor_subtotal).toBe(5000);
+      expect(result.discount).toBe(5000); // Topeado en la mano de obra
+      expect(result.labor_net).toBe(0); // Mano de obra neta queda en 0
+      expect(result.materials_subtotal).toBe(6000); // Materiales intactos
+      expect(result.subtotal).toBe(6000);
+      expect(result.total).toBe(6000);
+    });
+
+    it('debe mantener Subtotal Materiales en 0 cuando la modalidad es list_only', () => {
+      const result = calculateBudgetFinancials({
+        items: [{ quantity: 1, unit_price: 10000 }],
+        materials: [{ cantidad: 4, unit_price: 2000, aporta_cliente: false }],
+        materials_mode: 'list_only',
+        discount_amount: 1000,
+        incluir_iva: false,
+      });
+
+      expect(result.labor_subtotal).toBe(10000);
+      expect(result.discount).toBe(1000);
+      expect(result.labor_net).toBe(9000);
+      expect(result.materials_subtotal).toBe(0);
+      expect(result.subtotal).toBe(9000);
+      expect(result.total).toBe(9000);
+    });
+
+    it('debe excluir del Subtotal Materiales los ítems marcados como aporta_cliente', () => {
+      const result = calculateBudgetFinancials({
+        items: [{ quantity: 1, unit_price: 10000 }],
+        materials: [
+          { cantidad: 2, unit_price: 1000, aporta_cliente: false }, // 2000
+          { cantidad: 5, unit_price: 5000, aporta_cliente: true }, // No suma
+        ],
+        materials_mode: 'with_prices',
+        discount_amount: 0,
+        incluir_iva: false,
+      });
+
+      expect(result.materials_subtotal).toBe(2000);
+      expect(result.subtotal).toBe(12000);
+      expect(result.total).toBe(12000);
+    });
   });
 
   describe('Límites del Plan Gratis en Presupuestos', () => {

@@ -55,10 +55,13 @@ export function BudgetSummary({
   const statusMeta = BUDGET_STATUS_META[budget.status];
   const totals = calculateBudgetTotals({
     items: budget.items,
+    materials: budget.materials,
+    materials_mode: budget.materials_mode,
     discount_amount: budget.discount_amount,
     incluir_iva: budget.incluir_iva,
   });
-  const matCosts = calculateMaterialsCost(budget.materials);
+  const isPricedMaterials = budget.materials_mode === 'with_prices';
+  const matCosts = calculateMaterialsCost(budget.materials, budget.materials_mode);
 
   function buildWhatsAppMessage(): string {
     const emitter = profile.business_name || profile.full_name || 'OficioPro';
@@ -74,14 +77,18 @@ export function BudgetSummary({
           )}`
       ),
       '',
+      `Subtotal Mano de Obra: ${formatMoney(totals.labor_subtotal, currency)}`,
     ];
     if (totals.discount > 0) {
       lines.push(
-        `Descuento${budget.discount_reason ? ` (${budget.discount_reason})` : ''}: -${formatMoney(
+        `Descuento s/ Mano de Obra${budget.discount_reason ? ` (${budget.discount_reason})` : ''}: -${formatMoney(
           totals.discount,
           currency
         )}`
       );
+    }
+    if (isPricedMaterials) {
+      lines.push(`Subtotal Materiales: ${formatMoney(totals.materials_subtotal, currency)}`);
     }
     if (budget.incluir_iva) {
       lines.push(`IVA (21%): ${formatMoney(totals.iva_amount, currency)}`);
@@ -167,7 +174,7 @@ export function BudgetSummary({
         budgetNumber: budget.budget_number,
         materials: budget.materials,
         profile,
-        includeCosts: false,
+        includeCosts: isPricedMaterials,
       });
       onNotify('success', 'PDF de lista de materiales descargado.');
     } catch {
@@ -337,18 +344,35 @@ export function BudgetSummary({
             <div className="mt-4 flex flex-col items-end border-t border-slate-200 pt-4">
               <div className="w-full max-w-xs space-y-1.5 text-sm">
                 <div className="flex justify-between text-slate-600">
-                  <span>Subtotal trabajos</span>
+                  <span>Subtotal Mano de Obra</span>
                   <span className="font-mono tabular-nums">
-                    {formatMoney(totals.gross, currency)}
+                    {formatMoney(totals.labor_subtotal, currency)}
                   </span>
                 </div>
                 {totals.discount > 0 && (
-                  <div className="flex justify-between text-rose-700">
-                    <span>
-                      Descuento{budget.discount_reason ? ` (${budget.discount_reason})` : ''}
-                    </span>
+                  <>
+                    <div className="flex justify-between text-rose-700">
+                      <span>
+                        Descuento s/ Mano de Obra
+                        {budget.discount_reason ? ` (${budget.discount_reason})` : ''}
+                      </span>
+                      <span className="font-mono tabular-nums">
+                        -{formatMoney(totals.discount, currency)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-slate-700">
+                      <span>Mano de Obra neta</span>
+                      <span className="font-mono tabular-nums">
+                        {formatMoney(totals.labor_net, currency)}
+                      </span>
+                    </div>
+                  </>
+                )}
+                {isPricedMaterials && (
+                  <div className="flex justify-between text-slate-700">
+                    <span>Subtotal Materiales</span>
                     <span className="font-mono tabular-nums">
-                      -{formatMoney(totals.discount, currency)}
+                      {formatMoney(totals.materials_subtotal, currency)}
                     </span>
                   </div>
                 )}
@@ -377,7 +401,9 @@ export function BudgetSummary({
                   Lista de materiales ({budget.materials.length})
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Descargá un PDF limpio para comprar en el corralón o compartir con el cliente.
+                  {isPricedMaterials
+                    ? 'Modalidad con precios: los materiales se detallan aparte y suman al total del presupuesto.'
+                    : 'Modalidad solo lista de referencia (sin precios): no suma al total del presupuesto.'}
                 </p>
               </div>
               {budget.materials.length > 0 && (
@@ -397,6 +423,55 @@ export function BudgetSummary({
               <p className="mt-3 text-sm text-slate-500">
                 No hay materiales cargados en este presupuesto. Podés agregarlos desde &ldquo;Editar&rdquo;.
               </p>
+            ) : isPricedMaterials ? (
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full min-w-[460px] border-collapse text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500">
+                      <th className="py-2 pr-3">Material</th>
+                      <th className="py-2 px-3 text-right">Cant.</th>
+                      <th className="py-2 px-3">Unidad</th>
+                      <th className="py-2 px-3 text-right">P. Unit.</th>
+                      <th className="py-2 pl-3 text-right">Subtotal</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {budget.materials.map((m) => {
+                      const unitPrice = Number(m.unit_price) || 0;
+                      const lineTotal = m.aporta_cliente ? 0 : (Number(m.cantidad) || 0) * unitPrice;
+                      return (
+                        <tr key={m.id}>
+                          <td className="py-2.5 pr-3">
+                            <span className="font-medium text-slate-900">{m.descripcion}</span>
+                            {m.aporta_cliente && (
+                              <span className="ml-2 text-xs font-medium text-slate-500">
+                                · Aporta cliente
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-700">
+                            {m.cantidad}
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-600">{m.unidad}</td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-700">
+                            {m.aporta_cliente ? '—' : formatMoney(unitPrice, currency)}
+                          </td>
+                          <td className="py-2.5 pl-3 text-right font-mono font-semibold tabular-nums text-slate-900">
+                            {m.aporta_cliente ? 'Aporta cliente' : formatMoney(lineTotal, currency)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+
+                <div className="mt-3 flex justify-between border-t border-slate-200 pt-3 text-sm">
+                  <span className="font-medium text-slate-700">Subtotal Materiales</span>
+                  <span className="font-mono font-bold tabular-nums text-slate-900">
+                    {formatMoney(totals.materials_subtotal, currency)}
+                  </span>
+                </div>
+              </div>
             ) : (
               <div className="mt-4 divide-y divide-slate-100">
                 {budget.materials.map((m) => (
@@ -416,18 +491,13 @@ export function BudgetSummary({
                       <span>
                         {m.cantidad} {m.unidad}
                       </span>
-                      {m.costo_estimado ? (
-                        <span className="text-slate-500">
-                          Est: {formatMoney(m.costo_estimado, currency)}
-                        </span>
-                      ) : null}
                     </div>
                   </div>
                 ))}
 
                 {matCosts.ownCost > 0 && (
                   <div className="mt-2 flex flex-wrap justify-between gap-2 pt-3 text-xs text-slate-600">
-                    <span>Costo estimado materiales propios:</span>
+                    <span>Costo interno estimado materiales propios:</span>
                     <span className="font-mono font-semibold tabular-nums text-slate-900">
                       {formatMoney(matCosts.ownCost, currency)}
                     </span>

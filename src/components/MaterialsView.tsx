@@ -62,8 +62,10 @@ export function MaterialsView({
   }, [mode, selectedBudgetId, budgets]);
 
   const activeBudget = budgets.find((b) => b.id === selectedBudgetId);
+  const activeMaterialsMode =
+    mode === 'budget' && activeBudget ? activeBudget.materials_mode : 'list_only';
   const canAddMore = limit === null || items.length < limit;
-  const costs = calculateMaterialsCost(items);
+  const costs = calculateMaterialsCost(items, activeMaterialsMode);
 
   function addRow() {
     if (!canAddMore) {
@@ -290,19 +292,38 @@ export function MaterialsView({
                     </select>
                   </div>
                   <div className="flex items-center gap-2 sm:col-span-3">
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      value={item.costo_estimado ?? ''}
-                      onChange={(e) =>
-                        updateRow(item.id, {
-                          costo_estimado: e.target.value === '' ? undefined : Number(e.target.value),
-                        })
-                      }
-                      placeholder="Costo est. ($)"
-                      className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-2.5 text-right font-mono text-sm tabular-nums text-slate-900 outline-none focus:border-emerald-600"
-                    />
+                    {activeMaterialsMode === 'with_prices' ? (
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        disabled={Boolean(item.aporta_cliente)}
+                        value={item.unit_price ?? ''}
+                        onChange={(e) =>
+                          updateRow(item.id, {
+                            unit_price:
+                              e.target.value === '' ? undefined : Number(e.target.value),
+                          })
+                        }
+                        placeholder="P. Unit. ($)"
+                        className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-2.5 text-right font-mono text-sm tabular-nums text-slate-900 outline-none focus:border-emerald-600 disabled:bg-slate-100 disabled:text-slate-400"
+                      />
+                    ) : (
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={item.costo_estimado ?? ''}
+                        onChange={(e) =>
+                          updateRow(item.id, {
+                            costo_estimado:
+                              e.target.value === '' ? undefined : Number(e.target.value),
+                          })
+                        }
+                        placeholder="Costo est. ($)"
+                        className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-2.5 text-right font-mono text-sm tabular-nums text-slate-900 outline-none focus:border-emerald-600"
+                      />
+                    )}
                     <button
                       type="button"
                       onClick={() => removeRow(item.id)}

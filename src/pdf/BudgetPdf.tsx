@@ -252,8 +252,11 @@ export function BudgetPdfDocument({ budget, profile }: BudgetPdfProps) {
   const currency = profile.currency || 'ARS';
   const showLogo = profile.plan_tier !== 'free' && Boolean(profile.logo_data_url);
   const showWatermark = profile.plan_tier === 'free';
+  const isPricedMaterials = budget.materials_mode === 'with_prices';
   const totals = calculateBudgetTotals({
     items: budget.items,
+    materials: budget.materials,
+    materials_mode: budget.materials_mode,
     discount_amount: budget.discount_amount,
     incluir_iva: budget.incluir_iva,
   });
@@ -342,15 +345,28 @@ export function BudgetPdfDocument({ budget, profile }: BudgetPdfProps) {
         <View style={styles.totalsWrap} wrap={false}>
           <View style={styles.totalsBox}>
             <View style={styles.totalLine}>
-              <Text>Subtotal trabajos</Text>
-              <Text>{formatMoney(totals.gross, currency)}</Text>
+              <Text>Subtotal Mano de Obra / Trabajos</Text>
+              <Text>{formatMoney(totals.labor_subtotal, currency)}</Text>
             </View>
             {totals.discount > 0 && (
+              <>
+                <View style={styles.totalLine}>
+                  <Text>
+                    Descuento s/ Mano de Obra
+                    {budget.discount_reason ? ` (${budget.discount_reason})` : ''}
+                  </Text>
+                  <Text>-{formatMoney(totals.discount, currency)}</Text>
+                </View>
+                <View style={styles.totalLine}>
+                  <Text>Mano de Obra neta</Text>
+                  <Text>{formatMoney(totals.labor_net, currency)}</Text>
+                </View>
+              </>
+            )}
+            {isPricedMaterials && (
               <View style={styles.totalLine}>
-                <Text>
-                  Descuento{budget.discount_reason ? ` (${budget.discount_reason})` : ''}
-                </Text>
-                <Text>-{formatMoney(totals.discount, currency)}</Text>
+                <Text>Subtotal Materiales</Text>
+                <Text>{formatMoney(totals.materials_subtotal, currency)}</Text>
               </View>
             )}
             {budget.incluir_iva && (
@@ -373,17 +389,54 @@ export function BudgetPdfDocument({ budget, profile }: BudgetPdfProps) {
         </View>
 
         {budget.materials.length > 0 && (
-          <View style={styles.materialsNoteBox}>
-            <Text style={styles.sectionKicker}>
-              Detalle referencial de materiales ({budget.materials.length} ítems)
-            </Text>
-            {budget.materials.map((mat) => (
-              <Text key={mat.id} style={styles.noteText} wrap={false}>
-                • {mat.cantidad} {mat.unidad} — {mat.descripcion}
-                {mat.aporta_cliente ? ' (Aporta el cliente)' : ''}
+          isPricedMaterials ? (
+            <View style={{ marginTop: 14 }}>
+              <Text style={styles.sectionKicker}>
+                Detalle de materiales ({budget.materials.length} ítems)
               </Text>
-            ))}
-          </View>
+              <View style={styles.tableHeader}>
+                <Text style={styles.colDesc}>Material / Insumo</Text>
+                <Text style={styles.colQty}>Cant.</Text>
+                <Text style={styles.colUnit}>Unidad</Text>
+                <Text style={styles.colPrice}>P. Unit.</Text>
+                <Text style={styles.colTotal}>Subtotal</Text>
+              </View>
+              {budget.materials.map((mat) => {
+                const unitPrice = Number(mat.unit_price) || 0;
+                const matLine = mat.aporta_cliente ? 0 : (Number(mat.cantidad) || 0) * unitPrice;
+                return (
+                  <View key={mat.id} style={styles.tableRow} wrap={false}>
+                    <View style={styles.colDesc}>
+                      <Text style={styles.itemTitle}>{mat.descripcion}</Text>
+                      {mat.aporta_cliente ? (
+                        <Text style={styles.itemDesc}>Aporta el cliente (sin cargo)</Text>
+                      ) : null}
+                    </View>
+                    <Text style={styles.colQty}>{mat.cantidad}</Text>
+                    <Text style={styles.colUnit}>{mat.unidad}</Text>
+                    <Text style={styles.colPrice}>
+                      {mat.aporta_cliente ? '—' : formatMoney(unitPrice, currency)}
+                    </Text>
+                    <Text style={styles.colTotal}>
+                      {mat.aporta_cliente ? '$0' : formatMoney(matLine, currency)}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          ) : (
+            <View style={styles.materialsNoteBox}>
+              <Text style={styles.sectionKicker}>
+                Lista referencial de materiales ({budget.materials.length} ítems — sin precios)
+              </Text>
+              {budget.materials.map((mat) => (
+                <Text key={mat.id} style={styles.noteText} wrap={false}>
+                  • {mat.cantidad} {mat.unidad} — {mat.descripcion}
+                  {mat.aporta_cliente ? ' (Aporta el cliente)' : ''}
+                </Text>
+              ))}
+            </View>
+          )
         )}
 
         <View style={styles.notesBox}>

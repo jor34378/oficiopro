@@ -73,8 +73,10 @@ export function BudgetForm({
               ],
         materials: (initialBudget.materials || []).map((m) => ({
           ...m,
+          unit_price: typeof m.unit_price === 'number' ? m.unit_price : undefined,
           aporta_cliente: Boolean(m.aporta_cliente),
         })),
+        materials_mode: initialBudget.materials_mode || 'list_only',
         discount_amount: initialBudget.discount_amount || 0,
         discount_reason: initialBudget.discount_reason || '',
         incluir_iva: initialBudget.incluir_iva,
@@ -111,6 +113,7 @@ export function BudgetForm({
         },
       ],
       materials: [],
+      materials_mode: 'list_only',
       discount_amount: 0,
       discount_reason: '',
       incluir_iva: false,
@@ -160,16 +163,19 @@ export function BudgetForm({
 
   const watchedItems = watch('items');
   const watchedMaterials = watch('materials');
+  const watchedMaterialsMode = watch('materials_mode');
   const watchedDiscount = watch('discount_amount');
   const watchedIva = watch('incluir_iva');
 
   const totals = calculateBudgetTotals({
     items: watchedItems || [],
+    materials: watchedMaterials || [],
+    materials_mode: watchedMaterialsMode,
     discount_amount: watchedDiscount,
     incluir_iva: watchedIva,
   });
 
-  const matCosts = calculateMaterialsCost(watchedMaterials || []);
+  const matCosts = calculateMaterialsCost(watchedMaterials || [], watchedMaterialsMode);
   const estimatedMargin = totals.subtotal - matCosts.ownCost;
   const canAddMoreMaterials =
     materialLimit === null || (watchedMaterials?.length || 0) < materialLimit;
@@ -491,8 +497,8 @@ export function BudgetForm({
                   3. Lista de materiales de la obra
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Cargá los insumos necesarios con decimales y unidad. Podés descargarla aparte en
-                  PDF para el corralón.
+                  Mantené los materiales separados de la mano de obra y elegí si se cotizan con
+                  precio o solo como lista de referencia.
                 </p>
               </div>
               {canAddMoreMaterials ? (
@@ -504,6 +510,7 @@ export function BudgetForm({
                       descripcion: '',
                       cantidad: 1,
                       unidad: 'unidad',
+                      unit_price: undefined,
                       costo_estimado: undefined,
                       aporta_cliente: false,
                     })
@@ -524,6 +531,62 @@ export function BudgetForm({
               )}
             </div>
 
+            <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <div
+                role="radiogroup"
+                aria-label="Modalidad de lista de materiales"
+                className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={watchedMaterialsMode === 'list_only'}
+                  onClick={() =>
+                    setValue('materials_mode', 'list_only', {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    })
+                  }
+                  className={`rounded-lg border px-3.5 py-2.5 text-left transition-colors ${
+                    watchedMaterialsMode === 'list_only'
+                      ? 'border-emerald-600 bg-white shadow-sm'
+                      : 'border-transparent bg-transparent hover:bg-white/60'
+                  }`}
+                >
+                  <div className="text-xs font-bold text-slate-900">
+                    Solo lista de materiales
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-600">
+                    Sin precios · Referencia para que compre el cliente (no suma al total)
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={watchedMaterialsMode === 'with_prices'}
+                  onClick={() =>
+                    setValue('materials_mode', 'with_prices', {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    })
+                  }
+                  className={`rounded-lg border px-3.5 py-2.5 text-left transition-colors ${
+                    watchedMaterialsMode === 'with_prices'
+                      ? 'border-emerald-600 bg-white shadow-sm'
+                      : 'border-transparent bg-transparent hover:bg-white/60'
+                  }`}
+                >
+                  <div className="text-xs font-bold text-slate-900">
+                    Lista de materiales con precios
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-600">
+                    Cantidad × precio unitario · Suma al subtotal de materiales y al total
+                  </div>
+                </button>
+              </div>
+            </div>
+
             {materialFields.length === 0 ? (
               <div className="mt-4 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center">
                 <Package className="mx-auto mb-2 h-6 w-6 text-slate-400" />
@@ -538,6 +601,7 @@ export function BudgetForm({
                       descripcion: '',
                       cantidad: 1,
                       unidad: 'unidad',
+                      unit_price: undefined,
                       costo_estimado: undefined,
                       aporta_cliente: false,
                     })
@@ -548,78 +612,150 @@ export function BudgetForm({
                 </button>
               </div>
             ) : (
-              <div className="mt-4 divide-y divide-slate-200">
-                {materialFields.map((field, index) => (
-                  <div key={field.id} className="space-y-2.5 py-3.5 first:pt-0 last:pb-0">
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
-                      <div className="sm:col-span-5">
-                        <input
-                          type="text"
-                          {...register(`materials.${index}.descripcion`)}
-                          placeholder="Material (ej: Cable unipolar 2.5mm, Cemento)"
-                          className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-emerald-600"
-                        />
-                        {errors.materials?.[index]?.descripcion && (
-                          <p className="mt-1 text-xs text-rose-600">
-                            {errors.materials[index]?.descripcion?.message}
-                          </p>
-                        )}
-                      </div>
+              <>
+                <div className="mt-4 divide-y divide-slate-200">
+                  {materialFields.map((field, index) => {
+                    const currentMat = watchedMaterials?.[index];
+                    const matLineSubtotal = currentMat?.aporta_cliente
+                      ? 0
+                      : (Number(currentMat?.cantidad) || 0) * (Number(currentMat?.unit_price) || 0);
 
-                      <div className="grid grid-cols-2 gap-2 sm:col-span-4">
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0.01"
-                          {...register(`materials.${index}.cantidad`, { valueAsNumber: true })}
-                          placeholder="Cant."
-                          className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-2.5 text-right font-mono text-sm tabular-nums text-slate-900 outline-none focus:border-emerald-600"
-                        />
-                        <select
-                          {...register(`materials.${index}.unidad`)}
-                          className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900 outline-none focus:border-emerald-600"
-                        >
-                          {MATERIAL_UNITS.map((u) => (
-                            <option key={u} value={u}>
-                              {u}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
+                    return (
+                      <div key={field.id} className="space-y-2.5 py-3.5 first:pt-0 last:pb-0">
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+                          <div
+                            className={
+                              watchedMaterialsMode === 'with_prices'
+                                ? 'sm:col-span-4'
+                                : 'sm:col-span-6'
+                            }
+                          >
+                            <label className="mb-1 block text-[11px] font-medium text-slate-500 sm:hidden">
+                              Material
+                            </label>
+                            <input
+                              type="text"
+                              {...register(`materials.${index}.descripcion`)}
+                              placeholder="Material (ej: Cable unipolar 2.5mm, Cemento)"
+                              className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-emerald-600"
+                            />
+                            {errors.materials?.[index]?.descripcion && (
+                              <p className="mt-1 text-xs text-rose-600">
+                                {errors.materials[index]?.descripcion?.message}
+                              </p>
+                            )}
+                          </div>
 
-                      <div className="flex items-center gap-2 sm:col-span-3">
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          {...register(`materials.${index}.costo_estimado`, {
-                            setValueAs: (v) => (v === '' || Number.isNaN(Number(v)) ? undefined : Number(v)),
-                          })}
-                          placeholder="Costo est. ($)"
-                          className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-2.5 text-right font-mono text-sm tabular-nums text-slate-900 outline-none focus:border-emerald-600"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => removeMaterial(index)}
-                          aria-label={`Quitar material ${index + 1}`}
-                          className="inline-flex min-h-[44px] items-center rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
+                          <div
+                            className={`grid grid-cols-2 gap-2 ${
+                              watchedMaterialsMode === 'with_prices'
+                                ? 'sm:col-span-4'
+                                : 'sm:col-span-5'
+                            }`}
+                          >
+                            <div>
+                              <label className="mb-1 block text-[11px] font-medium text-slate-500 sm:hidden">
+                                Cantidad
+                              </label>
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0.01"
+                                {...register(`materials.${index}.cantidad`, {
+                                  valueAsNumber: true,
+                                })}
+                                placeholder="Cant."
+                                className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-2.5 text-right font-mono text-sm tabular-nums text-slate-900 outline-none focus:border-emerald-600"
+                              />
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-[11px] font-medium text-slate-500 sm:hidden">
+                                Unidad
+                              </label>
+                              <select
+                                {...register(`materials.${index}.unidad`)}
+                                className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-900 outline-none focus:border-emerald-600"
+                              >
+                                {MATERIAL_UNITS.map((u) => (
+                                  <option key={u} value={u}>
+                                    {u}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
 
-                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600">
-                      <input
-                        type="checkbox"
-                        {...register(`materials.${index}.aporta_cliente`)}
-                        className="h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
-                      />
-                      <span>Aporta el cliente (no se descuenta de tu ganancia)</span>
-                    </label>
+                          {watchedMaterialsMode === 'with_prices' ? (
+                            <div className="flex items-center gap-2 sm:col-span-4">
+                              <div className="min-w-0 flex-1">
+                                <label className="mb-1 block text-[11px] font-medium text-slate-500 sm:hidden">
+                                  P. Unitario ($)
+                                </label>
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  min="0"
+                                  disabled={Boolean(currentMat?.aporta_cliente)}
+                                  {...register(`materials.${index}.unit_price`, {
+                                    setValueAs: (v) =>
+                                      v === '' || Number.isNaN(Number(v)) ? undefined : Number(v),
+                                  })}
+                                  placeholder="P. Unit. ($)"
+                                  className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-2.5 text-right font-mono text-sm tabular-nums text-slate-900 outline-none focus:border-emerald-600 disabled:bg-slate-100 disabled:text-slate-400"
+                                />
+                              </div>
+                              <div className="min-w-[82px] text-right font-mono text-xs font-semibold tabular-nums text-slate-800">
+                                {formatMoney(matLineSubtotal, profile.currency)}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => removeMaterial(index)}
+                                aria-label={`Quitar material ${index + 1}`}
+                                className="inline-flex min-h-[44px] shrink-0 items-center rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-end sm:col-span-1">
+                              <button
+                                type="button"
+                                onClick={() => removeMaterial(index)}
+                                aria-label={`Quitar material ${index + 1}`}
+                                className="inline-flex min-h-[44px] items-center rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600">
+                          <input
+                            type="checkbox"
+                            {...register(`materials.${index}.aporta_cliente`)}
+                            className="h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
+                          />
+                          <span>
+                            {watchedMaterialsMode === 'with_prices'
+                              ? 'Aporta el cliente (no suma al subtotal de materiales)'
+                              : 'Aporta el cliente'}
+                          </span>
+                        </label>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {watchedMaterialsMode === 'with_prices' && (
+                  <div className="mt-4 flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm">
+                    <span className="font-medium text-slate-700">Subtotal Materiales</span>
+                    <span className="font-mono font-bold tabular-nums text-slate-900">
+                      {formatMoney(totals.materials_subtotal, profile.currency)}
+                    </span>
                   </div>
-                ))}
-              </div>
+                )}
+              </>
             )}
           </section>
         </div>
@@ -634,7 +770,7 @@ export function BudgetForm({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-600">
-                    Descuento ($)
+                    Descuento s/ Mano de Obra ($)
                   </label>
                   <input
                     type="number"
@@ -667,6 +803,13 @@ export function BudgetForm({
                 </div>
               </div>
 
+              {(Number(watchedDiscount) || 0) > totals.labor_subtotal && (
+                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+                  La bonificación solo aplica sobre la mano de obra y queda topada en{' '}
+                  {formatMoney(totals.labor_subtotal, profile.currency)} (mano de obra neta: $0).
+                </p>
+              )}
+
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-600">
                   Motivo del descuento (opcional)
@@ -690,16 +833,32 @@ export function BudgetForm({
 
               <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm">
                 <div className="flex justify-between text-slate-600">
-                  <span>Subtotal trabajos</span>
+                  <span>Subtotal Mano de Obra</span>
                   <span className="font-mono tabular-nums">
-                    {formatMoney(totals.gross, profile.currency)}
+                    {formatMoney(totals.labor_subtotal, profile.currency)}
                   </span>
                 </div>
                 {totals.discount > 0 && (
-                  <div className="flex justify-between text-rose-700">
-                    <span>Descuento</span>
+                  <>
+                    <div className="flex justify-between text-rose-700">
+                      <span>Descuento s/ Mano de Obra</span>
+                      <span className="font-mono tabular-nums">
+                        -{formatMoney(totals.discount, profile.currency)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-slate-700">
+                      <span>Mano de Obra neta</span>
+                      <span className="font-mono tabular-nums">
+                        {formatMoney(totals.labor_net, profile.currency)}
+                      </span>
+                    </div>
+                  </>
+                )}
+                {watchedMaterialsMode === 'with_prices' && (
+                  <div className="flex justify-between text-slate-700">
+                    <span>Subtotal Materiales</span>
                     <span className="font-mono tabular-nums">
-                      -{formatMoney(totals.discount, profile.currency)}
+                      {formatMoney(totals.materials_subtotal, profile.currency)}
                     </span>
                   </div>
                 )}
@@ -718,8 +877,15 @@ export function BudgetForm({
                   </span>
                 </div>
 
-                {(watchedMaterials?.length || 0) > 0 && (
-                  <div className="mt-2 space-y-1 border-t border-slate-200 pt-2 text-xs text-slate-600">
+                {watchedMaterialsMode === 'list_only' && (watchedMaterials?.length || 0) > 0 && (
+                  <p className="border-t border-slate-200 pt-2 text-[11px] text-slate-500">
+                    Materiales en modalidad &ldquo;Solo lista&rdquo;: no suman al total del
+                    presupuesto.
+                  </p>
+                )}
+
+                {watchedMaterialsMode === 'list_only' && matCosts.ownCost > 0 && (
+                  <div className="mt-1 space-y-1 border-t border-slate-200 pt-2 text-xs text-slate-600">
                     <div className="flex justify-between">
                       <span>Costo est. materiales propios</span>
                       <span className="font-mono tabular-nums">

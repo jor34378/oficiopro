@@ -81,6 +81,7 @@ create table if not exists public.budgets (
   title text not null default '',
   items jsonb not null default '[]'::jsonb,
   materials jsonb not null default '[]'::jsonb,
+  materials_mode text not null default 'list_only' check (materials_mode in ('list_only', 'with_prices')),
   discount_amount numeric(14, 2) not null default 0 check (discount_amount >= 0),
   discount_reason text not null default '',
   incluir_iva boolean not null default false,
@@ -99,6 +100,9 @@ create table if not exists public.budgets (
   created_at timestamptz not null default timezone('utc', now()),
   updated_at timestamptz not null default timezone('utc', now())
 );
+
+alter table public.budgets
+  add column if not exists materials_mode text not null default 'list_only' check (materials_mode in ('list_only', 'with_prices'));
 
 create index if not exists idx_budgets_user_id_created on public.budgets(user_id, created_at desc);
 create index if not exists idx_budgets_status on public.budgets(user_id, status);

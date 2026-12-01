@@ -39,10 +39,12 @@ export const budgetPayloadSchema = z.object({
           'global',
         ]),
         costo_estimado: z.coerce.number().min(0).optional(),
+        unit_price: z.coerce.number().min(0).optional(),
         aporta_cliente: z.boolean().optional().default(false),
       })
     )
     .default([]),
+  materials_mode: z.enum(['list_only', 'with_prices']).default('list_only'),
   discount_amount: z.coerce.number().min(0).default(0),
   discount_reason: z.string().trim().optional().default(''),
   incluir_iva: z.boolean().default(false),
@@ -80,10 +82,12 @@ export const budgetQuickPatchSchema = z.object({
           'global',
         ]),
         costo_estimado: z.coerce.number().min(0).optional(),
+        unit_price: z.coerce.number().min(0).optional(),
         aporta_cliente: z.boolean().optional().default(false),
       })
     )
     .optional(),
+  materials_mode: z.enum(['list_only', 'with_prices']).optional(),
 });
 
 export type BudgetPayloadInput = z.infer<typeof budgetPayloadSchema>;

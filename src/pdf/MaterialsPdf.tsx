@@ -149,7 +149,14 @@ export function MaterialsPdfDocument({
   includeCosts,
 }: MaterialsPdfProps) {
   const currency = profile.currency || 'ARS';
-  const totalEstimated = materials.reduce((sum, m) => sum + (Number(m.costo_estimado) || 0), 0);
+  const totalEstimated = materials.reduce((sum, m) => {
+    if (m.aporta_cliente) return sum;
+    const lineCost =
+      typeof m.unit_price === 'number'
+        ? (Number(m.cantidad) || 0) * (Number(m.unit_price) || 0)
+        : Number(m.costo_estimado) || 0;
+    return sum + lineCost;
+  }, 0);
   const dateStr = new Date().toLocaleDateString('es-AR');
 
   return (
@@ -175,34 +182,42 @@ export function MaterialsPdfDocument({
           <Text style={styles.colDesc}>Material / Especificación</Text>
           <Text style={styles.colQty}>Cant.</Text>
           <Text style={styles.colUnit}>Unidad</Text>
-          <Text style={styles.colExtra}>{includeCosts ? 'Costo est.' : 'Provisión'}</Text>
+          <Text style={styles.colExtra}>{includeCosts ? 'Subtotal' : 'Provisión'}</Text>
         </View>
 
-        {materials.map((m) => (
-          <View key={m.id} style={styles.row} wrap={false}>
-            <View style={styles.colCheck}>
-              <View style={styles.checkboxSquare} />
+        {materials.map((m) => {
+          const lineCost =
+            typeof m.unit_price === 'number'
+              ? (Number(m.cantidad) || 0) * (Number(m.unit_price) || 0)
+              : Number(m.costo_estimado) || 0;
+          return (
+            <View key={m.id} style={styles.row} wrap={false}>
+              <View style={styles.colCheck}>
+                <View style={styles.checkboxSquare} />
+              </View>
+              <Text style={styles.colDesc}>{m.descripcion}</Text>
+              <Text style={styles.colQty}>{m.cantidad}</Text>
+              <Text style={styles.colUnit}>{m.unidad}</Text>
+              <Text style={styles.colExtra}>
+                {includeCosts
+                  ? m.aporta_cliente
+                    ? 'Aporta cliente'
+                    : lineCost > 0
+                      ? formatMoney(lineCost, currency)
+                      : '—'
+                  : m.aporta_cliente
+                    ? 'Aporta cliente'
+                    : 'Compra obra'}
+              </Text>
             </View>
-            <Text style={styles.colDesc}>{m.descripcion}</Text>
-            <Text style={styles.colQty}>{m.cantidad}</Text>
-            <Text style={styles.colUnit}>{m.unidad}</Text>
-            <Text style={styles.colExtra}>
-              {includeCosts
-                ? m.costo_estimado
-                  ? formatMoney(m.costo_estimado, currency)
-                  : '—'
-                : m.aporta_cliente
-                  ? 'Aporta cliente'
-                  : 'Compra obra'}
-            </Text>
-          </View>
-        ))}
+          );
+        })}
 
         <View style={styles.summaryBox} wrap={false}>
           <Text>Total de ítems: {materials.length}</Text>
           {includeCosts ? (
             <Text style={{ fontFamily: 'Helvetica-Bold' }}>
-              Costo estimado total: {formatMoney(totalEstimated, currency)}
+              Subtotal materiales: {formatMoney(totalEstimated, currency)}
             </Text>
           ) : (
             <Text>Listado listo para corralón / ferretería</Text>

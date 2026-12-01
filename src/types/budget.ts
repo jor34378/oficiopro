@@ -3,6 +3,7 @@ import { z } from 'zod';
 export type PlanTier = 'free' | 'pro' | 'business';
 export type PlanStatus = 'active' | 'trialing' | 'past_due' | 'canceled';
 export type BudgetStatus = 'borrador' | 'enviado' | 'aprobado' | 'rechazado';
+export type MaterialsMode = 'list_only' | 'with_prices';
 
 export const MATERIAL_UNITS = [
   'unidad',
@@ -93,6 +94,7 @@ export interface MaterialItem {
   descripcion: string;
   cantidad: number;
   unidad: MaterialUnit;
+  unit_price?: number;
   costo_estimado?: number;
   aporta_cliente?: boolean;
 }
@@ -109,6 +111,7 @@ export interface Budget {
   title: string;
   items: BudgetItem[];
   materials: MaterialItem[];
+  materials_mode: MaterialsMode;
   discount_amount: number;
   discount_reason: string;
   incluir_iva: boolean;
@@ -143,6 +146,7 @@ export const materialItemSchema = z.object({
   descripcion: z.string().trim().min(1, 'Ingresá la descripción del material'),
   cantidad: z.number({ error: 'Ingresá una cantidad válida' }).positive('La cantidad debe ser mayor a 0'),
   unidad: z.enum(MATERIAL_UNITS),
+  unit_price: z.number({ error: 'Ingresá un precio válido' }).min(0, 'El precio no puede ser negativo').optional(),
   costo_estimado: z.number().min(0).optional(),
   aporta_cliente: z.boolean(),
 });
@@ -156,6 +160,7 @@ export const budgetFormSchema = z.object({
   client_address: z.string(),
   items: z.array(budgetItemSchema).min(1, 'Agregá al menos un ítem de trabajo'),
   materials: z.array(materialItemSchema),
+  materials_mode: z.enum(['list_only', 'with_prices']),
   discount_amount: z.number().min(0),
   discount_reason: z.string(),
   incluir_iva: z.boolean(),
@@ -299,31 +304,59 @@ export const BUDGET_STATUS_META: Record<
 
 export function calculateBudgetTotals(params: {
   items: Pick<BudgetItem, 'quantity' | 'unit_price'>[];
+  materials?: Pick<MaterialItem, 'cantidad' | 'unit_price' | 'aporta_cliente'>[];
+  materials_mode?: MaterialsMode;
   discount_amount?: number;
   incluir_iva?: boolean;
 }) {
-  const gross = params.items.reduce(
-    (sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.unit_price) || 0),
-    0
-  );
-  const discount = Math.min(Math.max(Number(params.discount_amount) || 0, 0), gross);
-  const subtotal = Math.max(0, gross - discount);
+  const laborGross =
+    Math.round(
+      (params.items || []).reduce(
+        (sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.unit_price) || 0),
+        0
+      ) * 100
+    ) / 100;
+  const discount = Math.min(Math.max(Number(params.discount_amount) || 0, 0), laborGross);
+  const laborNet = Math.max(0, Math.round((laborGross - discount) * 100) / 100);
+  const materialsSubtotal =
+    params.materials_mode === 'with_prices'
+      ? Math.round(
+          (params.materials || []).reduce((sum, mat) => {
+            if (mat.aporta_cliente) return sum;
+            return sum + (Number(mat.cantidad) || 0) * (Number(mat.unit_price) || 0);
+          }, 0) * 100
+        ) / 100
+      : 0;
+  const subtotal = Math.round((laborNet + materialsSubtotal) * 100) / 100;
   const iva_amount = params.incluir_iva ? Math.round(subtotal * 0.21 * 100) / 100 : 0;
   const total = Math.round((subtotal + iva_amount) * 100) / 100;
   return {
-    gross: Math.round(gross * 100) / 100,
-    discount: Math.round(discount * 100) / 100,
-    subtotal: Math.round(subtotal * 100) / 100,
+    gross: laborGross,
+    labor_subtotal: laborGross,
+    discount,
+    labor_net: laborNet,
+    materials_subtotal: materialsSubtotal,
+    subtotal,
     iva_amount,
     total,
   };
 }
 
-export function calculateMaterialsCost(materials: MaterialItem[]) {
+export function calculateMaterialsCost(
+  materials: MaterialItem[],
+  materialsMode: MaterialsMode = 'list_only'
+) {
   let ownCost = 0;
   let clientCost = 0;
   for (const m of materials) {
-    const cost = Number(m.costo_estimado) || 0;
+    const pricedTotal =
+      materialsMode === 'with_prices' && typeof m.unit_price === 'number'
+        ? (Number(m.cantidad) || 0) * (Number(m.unit_price) || 0)
+        : 0;
+    const cost =
+      typeof m.costo_estimado === 'number' && m.costo_estimado > 0
+        ? Number(m.costo_estimado)
+        : pricedTotal;
     if (m.aporta_cliente) {
       clientCost += cost;
     } else {
