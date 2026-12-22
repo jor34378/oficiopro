@@ -9,6 +9,7 @@ import {
   quickPatchBudget,
   updateBudget,
 } from '../services/budget.service';
+import { getBudgetPdfForUser } from '../services/budgetPdf.service';
 
 export const budgetRouter = Router();
 
@@ -21,6 +22,40 @@ budgetRouter.get('/budgets', authenticateRequest, async (req: AuthedRequest, res
     res.status(500).json({ error: error.message || 'No se pudieron cargar los presupuestos.' });
   }
 });
+
+budgetRouter.get(
+  '/budgets/:id/pdf',
+  authenticateRequest,
+  async (req: AuthedRequest, res: Response): Promise<void> => {
+    try {
+      const { buffer, filename } = await getBudgetPdfForUser(
+        req.supabase!,
+        req.user!,
+        String(req.params.id || '')
+      );
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.setHeader('Content-Length', String(buffer.length));
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.status(200).send(buffer);
+    } catch (err) {
+      const error = err as Error & { statusCode?: number };
+      const statusCode = error.statusCode || 500;
+      if (statusCode >= 500) {
+        console.error('Error generating budget PDF:', err);
+      }
+      if (!res.headersSent) {
+        res.status(statusCode).json({
+          error:
+            statusCode >= 500
+              ? 'No se pudo generar el PDF del presupuesto.'
+              : error.message || 'No se pudo generar el PDF del presupuesto.',
+        });
+      }
+    }
+  }
+);
 
 budgetRouter.post('/budgets', authenticateRequest, async (req: AuthedRequest, res: Response): Promise<void> => {
   const parsed = budgetPayloadSchema.safeParse(req.body);
