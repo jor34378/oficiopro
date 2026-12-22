@@ -106,6 +106,7 @@ alter table public.budgets
 
 create index if not exists idx_budgets_user_id_created on public.budgets(user_id, created_at desc);
 create index if not exists idx_budgets_status on public.budgets(user_id, status);
+create unique index if not exists uq_budgets_user_budget_number on public.budgets(user_id, budget_number);
 
 create trigger trg_budgets_updated_at
   before update on public.budgets

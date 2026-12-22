@@ -84,16 +84,23 @@ export const api = {
       body: JSON.stringify(body),
     });
   },
-  updateSubscription(body: { plan_tier: PlanTier; usd_to_ars_rate?: number }) {
+  updateSubscription(body: { plan_tier: PlanTier }) {
     return apiFetch<{ profile: Profile }>('/api/subscription', {
       method: 'PATCH',
       body: JSON.stringify(body),
     });
   },
+  getBillingPlans() {
+    return apiFetch<{
+      plans: {
+        pro: { amount_ars: number };
+        business: { amount_ars: number };
+      };
+    }>('/api/billing/plans');
+  },
   createBillingSubscription(body: {
     plan_tier: 'pro' | 'business';
     payer_email?: string;
-    usd_to_ars_rate?: number;
   }) {
     return apiFetch<{
       checkout_url: string;
