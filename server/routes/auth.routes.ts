@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import { Router, type Request, type Response } from 'express';
 import { createSupabaseAdminClient, createSupabaseAnonClient } from '../db/supabase';
 import {
@@ -198,3 +199,67 @@ async function handleGetMe(req: AuthedRequest, res: Response): Promise<void> {
 
 authRouter.get('/me', authenticateRequest, handleGetMe);
 authRouter.get('/auth/me', authenticateRequest, handleGetMe);
+
+function isValidBotSecret(provided: string, expected: string): boolean {
+  if (!expected || !provided) return false;
+  const providedBuf = Buffer.from(provided, 'utf8');
+  const expectedBuf = Buffer.from(expected, 'utf8');
+  if (providedBuf.length !== expectedBuf.length) return false;
+  return timingSafeEqual(providedBuf, expectedBuf);
+}
+
+authRouter.post('/internal/bot/session', async (req: Request, res: Response): Promise<void> => {
+  const expectedSecret = ENV.BOT_INTERNAL_SECRET;
+  const providedSecret = String(req.headers['x-bot-secret'] || '').trim();
+
+  if (!isValidBotSecret(providedSecret, expectedSecret)) {
+    res.status(401).json({ error: 'Unauthorized bot request' });
+    return;
+  }
+
+  const email =
+    typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  if (!email) {
+    res.status(400).json({ error: 'Falta email' });
+    return;
+  }
+
+  const admin = createSupabaseAdminClient();
+  const anon = createSupabaseAnonClient();
+  if (!admin || !anon) {
+    res.status(500).json({ error: 'Supabase no configurado' });
+    return;
+  }
+
+  try {
+    const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({
+      type: 'magiclink',
+      email,
+    });
+
+    const hashedToken = linkData?.properties?.hashed_token;
+    if (linkError || !hashedToken) {
+      res.status(404).json({ error: 'No se pudo generar sesión para ese usuario.' });
+      return;
+    }
+
+    const { data: otpData, error: otpError } = await anon.auth.verifyOtp({
+      type: 'magiclink',
+      token_hash: hashedToken,
+    });
+
+    if (otpError || !otpData?.session?.access_token) {
+      res.status(500).json({ error: 'No se pudo emitir access_token.' });
+      return;
+    }
+
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.status(200).json({
+      token: otpData.session.access_token,
+      expires_in: otpData.session.expires_in,
+    });
+  } catch (err) {
+    console.error('[Bot Session Error]:', err);
+    res.status(500).json({ error: 'Error interno emitiendo sesión.' });
+  }
+});

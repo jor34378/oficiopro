@@ -14,6 +14,7 @@ export const ENV = {
   MERCADOPAGO_WEBHOOK_SECRET: process.env.MERCADOPAGO_WEBHOOK_SECRET?.trim() || '',
   APP_URL: process.env.APP_URL?.trim() || '',
   PLATFORM_USD_TO_ARS_RATE: Math.max(100, Number(process.env.PLATFORM_USD_TO_ARS_RATE) || 1200),
+  BOT_INTERNAL_SECRET: process.env.BOT_INTERNAL_SECRET?.trim() || '',
 };
 
 export const PLAN_USD_PRICE = {
