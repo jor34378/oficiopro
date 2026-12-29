@@ -15,6 +15,7 @@ function buildSampleBudgetRow(overrides: Record<string, unknown> = {}) {
     budget_number: 'P-2026-001',
     status: 'borrador',
     client_name: 'Juan Pérez',
+    client_cuit_dni: '20-30123456-7',
     client_phone: '+54 9 11 5555-1234',
     client_zone: 'Caballito',
     client_address: 'Av. Rivadavia 5200',

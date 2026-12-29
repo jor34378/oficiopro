@@ -230,6 +230,7 @@ export function generateBudgetPdfBuffer(
       // --- Client Card ---
       const clientMeta =
         [
+          budget.client_cuit_dni ? `DNI / CUIT: ${budget.client_cuit_dni}` : '',
           budget.client_phone ? `Tel / WhatsApp: ${budget.client_phone}` : '',
           budget.client_zone ? `Zona: ${budget.client_zone}` : '',
           budget.client_address ? `Dirección: ${budget.client_address}` : '',

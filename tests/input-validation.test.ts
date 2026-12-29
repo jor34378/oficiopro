@@ -86,6 +86,26 @@ describe('4. Validación de Entradas (Schemas Zod y Endpoints HTTP)', () => {
       expect(parsed.success).toBe(false);
     });
 
+    it('debe aceptar client_cuit_dni y discount_percent (0-100) y rechazar porcentajes fuera de rango', () => {
+      const valid = budgetPayloadSchema.safeParse({
+        ...validBaseBudget,
+        client_cuit_dni: '20-30123456-7',
+        discount_percent: 30,
+      });
+      expect(valid.success).toBe(true);
+      if (valid.success) {
+        expect(valid.data.client_cuit_dni).toBe('20-30123456-7');
+        expect(valid.data.discount_percent).toBe(30);
+      }
+
+      expect(
+        budgetPayloadSchema.safeParse({ ...validBaseBudget, discount_percent: -5 }).success
+      ).toBe(false);
+      expect(
+        budgetPayloadSchema.safeParse({ ...validBaseBudget, discount_percent: 120 }).success
+      ).toBe(false);
+    });
+
     it('debe rechazar montos de anticipo negativos', () => {
       const invalid = {
         ...validBaseBudget,

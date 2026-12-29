@@ -75,6 +75,7 @@ create table if not exists public.budgets (
   budget_number text not null,
   status text not null default 'borrador' check (status in ('borrador', 'enviado', 'aprobado', 'rechazado')),
   client_name text not null,
+  client_cuit_dni text not null default '',
   client_phone text not null default '',
   client_zone text not null default '',
   client_address text not null default '',
@@ -103,6 +104,9 @@ create table if not exists public.budgets (
 
 alter table public.budgets
   add column if not exists materials_mode text not null default 'list_only' check (materials_mode in ('list_only', 'with_prices'));
+
+alter table public.budgets
+  add column if not exists client_cuit_dni text not null default '';
 
 create index if not exists idx_budgets_user_id_created on public.budgets(user_id, created_at desc);
 create index if not exists idx_budgets_status on public.budgets(user_id, status);

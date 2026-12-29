@@ -59,6 +59,7 @@ export function calculateBudgetFinancials(params: {
   materials?: FinancialMaterialInput[];
   materials_mode?: MaterialsMode;
   discount_amount?: number;
+  discount_percent?: number;
   incluir_iva?: boolean;
   anticipo_monto?: number;
   anticipo_cobrado?: boolean;
@@ -71,7 +72,16 @@ export function calculateBudgetFinancials(params: {
       ) * 100
     ) / 100;
 
-  const discount = Math.min(Math.max(0, Number(params.discount_amount) || 0), laborGross);
+  const fixedDiscount = Math.max(0, Number(params.discount_amount) || 0);
+  const discountPercent = Math.min(100, Math.max(0, Number(params.discount_percent) || 0));
+  const rawDiscount =
+    fixedDiscount > 0
+      ? fixedDiscount
+      : discountPercent > 0
+        ? Math.round(laborGross * (discountPercent / 100) * 100) / 100
+        : 0;
+
+  const discount = Math.min(rawDiscount, laborGross);
   const laborNet = Math.max(0, Math.round((laborGross - discount) * 100) / 100);
 
   const materialsMode: MaterialsMode =
@@ -126,6 +136,7 @@ export function mapBudgetRow(row: Record<string, unknown>) {
     budget_number: String(row.budget_number),
     status: String(row.status),
     client_name: String(row.client_name),
+    client_cuit_dni: String(row.client_cuit_dni ?? ''),
     client_phone: String(row.client_phone ?? ''),
     client_zone: String(row.client_zone ?? ''),
     client_address: String(row.client_address ?? ''),
@@ -247,29 +258,38 @@ export async function createBudget(
     materials: normalizedMaterials,
     materials_mode: materialsMode,
     discount_amount: d.discount_amount,
+    discount_percent: d.discount_percent,
     incluir_iva: d.incluir_iva,
     anticipo_monto: d.anticipo_monto,
     anticipo_cobrado: d.anticipo_cobrado,
   });
+
+  const resolvedDiscountReason =
+    d.discount_reason?.trim() ||
+    (discount > 0 && Number(d.discount_amount || 0) === 0 && Number(d.discount_percent || 0) > 0
+      ? `Descuento ${d.discount_percent}%`
+      : '');
 
   const budgetNumber = await nextBudgetNumberForUser(supabase, user.id);
   const fechaVenc =
     (d.fecha_vencimiento && d.fecha_vencimiento.trim()) ||
     new Date(Date.now() + d.validity_days * 86400000).toISOString().slice(0, 10);
 
-  const basePayload = {
+  const basePayload: Record<string, unknown> = {
     user_id: user.id,
     budget_number: budgetNumber,
     status: d.status,
     client_name: d.client_name,
+    client_cuit_dni: d.client_cuit_dni || '',
     client_phone: d.client_phone,
     client_zone: d.client_zone,
     client_address: d.client_address,
     title: d.title,
     items: d.items,
     materials: normalizedMaterials,
+    materials_mode: materialsMode,
     discount_amount: discount,
-    discount_reason: d.discount_reason,
+    discount_reason: resolvedDiscountReason,
     incluir_iva: d.incluir_iva,
     validity_days: d.validity_days,
     fecha_vencimiento: fechaVenc || null,
@@ -285,20 +305,26 @@ export async function createBudget(
     total,
   };
 
+  let insertPayload = { ...basePayload };
   let { data: created, error } = await supabase
     .from('budgets')
-    .insert({ ...basePayload, materials_mode: materialsMode })
+    .insert(insertPayload)
     .select('*')
     .single();
 
-  if (isMissingColumnError(error, 'materials_mode')) {
-    const fallback = await supabase
-      .from('budgets')
-      .insert(basePayload)
-      .select('*')
-      .single();
-    created = fallback.data;
-    error = fallback.error;
+  for (const optionalCol of ['materials_mode', 'client_cuit_dni'] as const) {
+    if (error && isMissingColumnError(error, optionalCol) && optionalCol in insertPayload) {
+      const nextPayload = { ...insertPayload };
+      delete nextPayload[optionalCol];
+      insertPayload = nextPayload;
+      const fallback = await supabase
+        .from('budgets')
+        .insert(insertPayload)
+        .select('*')
+        .single();
+      created = fallback.data;
+      error = fallback.error;
+    }
   }
 
   if (error || !created) {
@@ -357,22 +383,31 @@ export async function updateBudget(
     materials: normalizedMaterials,
     materials_mode: materialsMode,
     discount_amount: d.discount_amount,
+    discount_percent: d.discount_percent,
     incluir_iva: d.incluir_iva,
     anticipo_monto: d.anticipo_monto,
     anticipo_cobrado: d.anticipo_cobrado,
   });
 
-  const basePayload = {
+  const resolvedDiscountReason =
+    d.discount_reason?.trim() ||
+    (discount > 0 && Number(d.discount_amount || 0) === 0 && Number(d.discount_percent || 0) > 0
+      ? `Descuento ${d.discount_percent}%`
+      : '');
+
+  const basePayload: Record<string, unknown> = {
     status: d.status,
     client_name: d.client_name,
+    client_cuit_dni: d.client_cuit_dni || '',
     client_phone: d.client_phone,
     client_zone: d.client_zone,
     client_address: d.client_address,
     title: d.title,
     items: d.items,
     materials: normalizedMaterials,
+    materials_mode: materialsMode,
     discount_amount: discount,
-    discount_reason: d.discount_reason,
+    discount_reason: resolvedDiscountReason,
     incluir_iva: d.incluir_iva,
     validity_days: d.validity_days,
     fecha_vencimiento: d.fecha_vencimiento?.trim() ? d.fecha_vencimiento.trim() : null,
@@ -388,24 +423,30 @@ export async function updateBudget(
     total,
   };
 
+  let updatePayload = { ...basePayload };
   let { data: updated, error } = await supabase
     .from('budgets')
-    .update({ ...basePayload, materials_mode: materialsMode })
+    .update(updatePayload)
     .eq('id', id)
     .eq('user_id', user.id)
     .select('*')
     .single();
 
-  if (isMissingColumnError(error, 'materials_mode')) {
-    const fallback = await supabase
-      .from('budgets')
-      .update(basePayload)
-      .eq('id', id)
-      .eq('user_id', user.id)
-      .select('*')
-      .single();
-    updated = fallback.data;
-    error = fallback.error;
+  for (const optionalCol of ['materials_mode', 'client_cuit_dni'] as const) {
+    if (error && isMissingColumnError(error, optionalCol) && optionalCol in updatePayload) {
+      const nextPayload = { ...updatePayload };
+      delete nextPayload[optionalCol];
+      updatePayload = nextPayload;
+      const fallback = await supabase
+        .from('budgets')
+        .update(updatePayload)
+        .eq('id', id)
+        .eq('user_id', user.id)
+        .select('*')
+        .single();
+      updated = fallback.data;
+      error = fallback.error;
+    }
   }
 
   if (error || !updated) {
@@ -551,17 +592,19 @@ export async function duplicateBudget(
     .slice(0, 10);
 
   const sourceMapped = mapBudgetRow(source as Record<string, unknown>);
-  const baseDuplicatePayload = {
+  const baseDuplicatePayload: Record<string, unknown> = {
     user_id: user.id,
     budget_number: budgetNumber,
     status: 'borrador',
     client_name: String(source.client_name ?? ''),
+    client_cuit_dni: String(source.client_cuit_dni ?? ''),
     client_phone: String(source.client_phone ?? ''),
     client_zone: String(source.client_zone ?? ''),
     client_address: String(source.client_address ?? ''),
     title: `${String(source.title ?? '')} (Copia)`,
     items: parseJsonArray(source.items),
     materials: parseJsonArray(source.materials),
+    materials_mode: sourceMapped.materials_mode,
     discount_amount: Number(source.discount_amount ?? 0),
     discount_reason: String(source.discount_reason ?? ''),
     incluir_iva: Boolean(source.incluir_iva),
@@ -579,20 +622,26 @@ export async function duplicateBudget(
     total: Number(source.total ?? 0),
   };
 
+  let duplicatePayload = { ...baseDuplicatePayload };
   let { data: created, error } = await supabase
     .from('budgets')
-    .insert({ ...baseDuplicatePayload, materials_mode: sourceMapped.materials_mode })
+    .insert(duplicatePayload)
     .select('*')
     .single();
 
-  if (isMissingColumnError(error, 'materials_mode')) {
-    const fallback = await supabase
-      .from('budgets')
-      .insert(baseDuplicatePayload)
-      .select('*')
-      .single();
-    created = fallback.data;
-    error = fallback.error;
+  for (const optionalCol of ['materials_mode', 'client_cuit_dni'] as const) {
+    if (error && isMissingColumnError(error, optionalCol) && optionalCol in duplicatePayload) {
+      const nextPayload = { ...duplicatePayload };
+      delete nextPayload[optionalCol];
+      duplicatePayload = nextPayload;
+      const fallback = await supabase
+        .from('budgets')
+        .insert(duplicatePayload)
+        .select('*')
+        .single();
+      created = fallback.data;
+      error = fallback.error;
+    }
   }
 
   if (error || !created) {

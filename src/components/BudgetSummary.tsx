@@ -284,6 +284,7 @@ export function BudgetSummary({
                 <h2 className="font-display text-lg font-bold text-slate-900">{budget.title}</h2>
                 <p className="mt-1 text-sm text-slate-600">
                   Cliente: <strong className="text-slate-900">{budget.client_name}</strong>
+                  {budget.client_cuit_dni ? ` · DNI/CUIT: ${budget.client_cuit_dni}` : ''}
                   {budget.client_zone ? ` · ${budget.client_zone}` : ''}
                   {budget.client_address ? ` · ${budget.client_address}` : ''}
                 </p>

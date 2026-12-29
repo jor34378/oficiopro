@@ -1,0 +1,768 @@
+"""
+Servidor MCP para Oficio Pro (SDK oficial mcp==2.3.0, protocolo 2026-07-28).
+Soporta transporte stdio (local / MCP Inspector) y streamable-http (remoto).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+import re
+import uuid
+from datetime import datetime, timedelta
+from typing import Annotated, Any, Literal
+from zoneinfo import ZoneInfo
+
+import httpx
+from dotenv import load_dotenv
+from mcp.server import MCPServer
+from pydantic import BaseModel, Field
+
+load_dotenv()
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger("oficiopro.mcp")
+
+# ---------------------------------------------------------------------------
+# Configuración desde entorno
+# ---------------------------------------------------------------------------
+OFICIO_PRO_API_URL = os.getenv("OFICIO_PRO_API_URL", "http://127.0.0.1:3000").rstrip("/")
+OFICIO_PRO_EMAIL = os.getenv("OFICIO_PRO_EMAIL", "").strip()
+OFICIO_PRO_PASSWORD = os.getenv("OFICIO_PRO_PASSWORD", "")
+
+WHATSAPP_TOKEN = (
+    os.getenv("WHATSAPP_TOKEN", "").strip() or os.getenv("WHATSAPP_ACCESS_TOKEN", "").strip()
+)
+WHATSAPP_PHONE_NUMBER_ID = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "").strip()
+WHATSAPP_API_VERSION = os.getenv("WHATSAPP_API_VERSION", "v22.0").strip()
+
+MOCK_CALENDAR = os.getenv("MOCK_CALENDAR", "true").strip().lower() in ("1", "true", "yes", "si")
+DEFAULT_GOOGLE_CALENDAR_ID = os.getenv("GOOGLE_CALENDAR_ID", "primary").strip()
+GOOGLE_OAUTH_CLIENT_FILE = os.getenv(
+    "GOOGLE_OAUTH_CLIENT_FILE", "credentials/google-oauth-client.json"
+).strip()
+GOOGLE_OAUTH_TOKEN_FILE = os.getenv(
+    "GOOGLE_OAUTH_TOKEN_FILE", "credentials/google-oauth-token.json"
+).strip()
+GOOGLE_OAUTH_TOKEN_CACHE_FILE = os.getenv(
+    "GOOGLE_OAUTH_TOKEN_CACHE_FILE", "/tmp/google-oauth-token.json"
+).strip()
+DEFAULT_TIMEZONE = os.getenv("DEFAULT_TIMEZONE", "America/Argentina/Buenos_Aires").strip()
+
+# Render free/cold starts pueden superar los 20s en el primer request
+HTTP_TIMEOUT = httpx.Timeout(connect=15.0, read=60.0, write=20.0, pool=15.0)
+
+# Caché en memoria de tokens por perfil (evita mezclar cuentas y reduce /api/auth/login)
+_cached_oficio_tokens: dict[str, str] = {}
+_token_lock = asyncio.Lock()
+
+# ---------------------------------------------------------------------------
+# Modelos Pydantic alineados exactamente con server.ts y src/types/budget.ts
+# ---------------------------------------------------------------------------
+BudgetStatus = Literal["borrador", "enviado", "aprobado", "rechazado"]
+WorkUnit = Literal[
+    "unidad", "hora", "jornada", "m²", "metros", "boca", "punto", "visita", "global"
+]
+MaterialUnit = Literal[
+    "unidad", "m²", "m³", "metros", "kg", "litros", "rollo", "caja", "bolsa", "global"
+]
+
+
+class BudgetItemInput(BaseModel):
+    """Un ítem de mano de obra / trabajo dentro de budgets.items (JSONB)."""
+
+    title: str = Field(..., min_length=1, description="Nombre corto del trabajo (ej: 'Instalación de térmicas').")
+    description: str = Field(default="", description="Detalle técnico opcional del trabajo.")
+    quantity: float = Field(default=1.0, gt=0, description="Cantidad (> 0).")
+    unit: WorkUnit = Field(default="unidad", description="Unidad de medida del trabajo.")
+    unit_price: float = Field(..., ge=0, description="Precio unitario en la moneda del perfil (>= 0).")
+
+
+class MaterialItemInput(BaseModel):
+    """Un material dentro de budgets.materials (JSONB). Plan Gratis permite hasta 5."""
+
+    descripcion: str = Field(..., min_length=1, description="Descripción del material (ej: 'Llave térmica bipolar 2x20A').")
+    cantidad: float = Field(default=1.0, gt=0, description="Cantidad del material (> 0).")
+    unidad: MaterialUnit = Field(default="unidad", description="Unidad de medida del material.")
+    costo_estimado: float | None = Field(default=None, ge=0, description="Costo estimado opcional (>= 0).")
+    aporta_cliente: bool = Field(default=False, description="True si el material lo compra/aporta el cliente.")
+
+
+# ---------------------------------------------------------------------------
+# Helpers internos de autenticación, validación y clientes HTTP
+# ---------------------------------------------------------------------------
+def _get_effective_calendar_config() -> tuple[bool, str]:
+    enabled_raw = os.getenv("OFICIO_PRO_CALENDAR_ENABLED", "true").strip().lower()
+    enabled = enabled_raw in ("1", "true", "yes", "si")
+    calendar_id = (
+        os.getenv("OFICIO_PRO_CALENDAR_ID", "").strip()
+        or DEFAULT_GOOGLE_CALENDAR_ID
+    )
+    return enabled, calendar_id
+
+
+def _validate_uuid_id(value: str) -> str:
+    """Valida que un ID sea un UUID canónico antes de interpolarlo en URLs."""
+    clean = (value or "").strip()
+    try:
+        return str(uuid.UUID(clean))
+    except ValueError as exc:
+        raise ValueError(f"budget_id inválido (no es UUID): {value}") from exc
+
+
+def _resolve_oficio_auth_config() -> tuple[str, str, str, str]:
+    """Devuelve (profile_key, bearer_token, email, password) desde el entorno del subproceso."""
+    profile_key = (
+        os.getenv("OFICIO_PRO_USER_KEY", "").strip()
+        or os.getenv("OFICIO_PRO_EMAIL", "").strip()
+        or OFICIO_PRO_EMAIL
+        or "default"
+    )
+    bearer_token = os.getenv("OFICIO_PRO_API_TOKEN", "").strip()
+    email = os.getenv("OFICIO_PRO_EMAIL", "").strip() or OFICIO_PRO_EMAIL
+    password = os.getenv("OFICIO_PRO_PASSWORD", "")
+    return profile_key, bearer_token, email, password
+
+
+OFICIO_PRO_BOT_SECRET = os.getenv("OFICIO_PRO_BOT_SECRET", "").strip()
+
+
+async def _get_oficio_pro_token(client: httpx.AsyncClient, force_refresh: bool = False) -> str:
+    profile_key, bearer_token, email, password = _resolve_oficio_auth_config()
+
+    async with _token_lock:
+        if not force_refresh and profile_key in _cached_oficio_tokens:
+            return _cached_oficio_tokens[profile_key]
+
+        # 1) Prioridad: pedir sesión fresca al backend interno usando solo el email
+        if OFICIO_PRO_BOT_SECRET and email:
+            resp = await client.post(
+                f"{OFICIO_PRO_API_URL}/api/internal/bot/session",
+                json={"email": email},
+                headers={
+                    "x-bot-secret": OFICIO_PRO_BOT_SECRET,
+                    "X-Requested-With": "XMLHttpRequest",
+                },
+            )
+            if resp.status_code != 200:
+                raise RuntimeError(
+                    f"No se pudo emitir sesión de bot para {email} (HTTP {resp.status_code}): {resp.text[:250]}"
+                )
+            token = str((resp.json() or {}).get("token") or "").strip()
+            if not token:
+                raise RuntimeError("El endpoint /api/internal/bot/session no devolvió token.")
+            _cached_oficio_tokens[profile_key] = token
+            return token
+
+        # 2) Respaldo: token estático si vino inyectado
+        if bearer_token and not force_refresh:
+            return bearer_token
+
+        # 3) Respaldo legacy: login con email/password
+        if not email or not password:
+            raise RuntimeError(
+                f"Falta OFICIO_PRO_BOT_SECRET + oficio_email para el perfil '{profile_key}'."
+            )
+
+        resp = await client.post(
+            f"{OFICIO_PRO_API_URL}/api/auth/login",
+            json={"email": email, "password": password},
+            headers={"X-Requested-With": "XMLHttpRequest"},
+        )
+        if resp.status_code != 200:
+            raise RuntimeError(f"Error de login en Oficio Pro (HTTP {resp.status_code}): {resp.text[:250]}")
+        token = str((resp.json() or {}).get("token") or "").strip()
+        _cached_oficio_tokens[profile_key] = token
+        return token
+
+def _normalize_phone(phone: str) -> str:
+    """Deja únicamente dígitos para la API de WhatsApp Cloud."""
+    return re.sub(r"\D+", "", phone or "")
+
+
+def _candidate_whatsapp_recipients(phone: str) -> list[str]:
+    """Devuelve candidatos de destino sin duplicados priorizando el número recibido."""
+    clean = _normalize_phone(phone)
+    candidates = [clean] if clean else []
+    if clean.startswith("541115") and len(clean) == 14:
+        alt_9 = "54911" + clean[6:]
+        if alt_9 not in candidates:
+            candidates.append(alt_9)
+    elif clean.startswith("54911") and len(clean) == 13:
+        alt_15 = "541115" + clean[5:]
+        if alt_15 not in candidates:
+            candidates.append(alt_15)
+    return candidates
+
+
+def _extract_filename_from_header(content_disposition: str | None, fallback: str) -> str:
+    """Extrae el nombre de archivo de Content-Disposition si viene informado."""
+    if not content_disposition:
+        return fallback
+    match = re.search(r'filename="?([^";]+)"?', content_disposition)
+    return match.group(1).strip() if match else fallback
+
+
+def _resolve_timezone() -> ZoneInfo:
+    try:
+        return ZoneInfo(DEFAULT_TIMEZONE)
+    except Exception:
+        logger.warning(
+            "DEFAULT_TIMEZONE inválido (%s), usando America/Argentina/Buenos_Aires",
+            DEFAULT_TIMEZONE,
+        )
+        return ZoneInfo("America/Argentina/Buenos_Aires")
+
+
+def _is_headless_cloud_runtime() -> bool:
+    return any(
+        os.getenv(env_var)
+        for env_var in ("RENDER", "RENDER_SERVICE_ID", "DYNO", "K_SERVICE", "RAILWAY_ENVIRONMENT")
+    )
+
+
+def _resolve_writable_token_path() -> str | None:
+    """Evita escribir sobre /etc/secrets/ (solo lectura en Render)."""
+    norm_token_file = os.path.normpath(GOOGLE_OAUTH_TOKEN_FILE)
+    if norm_token_file == "/etc/secrets" or norm_token_file.startswith("/etc/secrets/"):
+        return GOOGLE_OAUTH_TOKEN_CACHE_FILE or None
+    return norm_token_file
+
+
+def _persist_refreshed_token_safe(creds_json: str) -> None:
+    target = _resolve_writable_token_path()
+    if not target:
+        return
+    try:
+        token_dir = os.path.dirname(target)
+        if token_dir:
+            os.makedirs(token_dir, exist_ok=True)
+        with open(target, "w", encoding="utf-8") as f:
+            f.write(creds_json)
+    except OSError as exc:
+        logger.warning("No se pudo persistir token OAuth refrescado en %s: %s", target, exc)
+
+
+def _get_google_calendar_service_oauth():
+    """Autentica con Google Calendar API v3 usando OAuth de usuario (sin navegador en cloud)."""
+    from google.auth.transport.requests import Request
+    from google.oauth2.credentials import Credentials
+    from googleapiclient.discovery import build
+
+    scopes = ["https://www.googleapis.com/auth/calendar.events"]
+    creds = None
+
+    cache_path = _resolve_writable_token_path()
+    token_sources: list[str] = []
+    if cache_path and cache_path != os.path.normpath(GOOGLE_OAUTH_TOKEN_FILE):
+        token_sources.append(cache_path)
+    token_sources.append(GOOGLE_OAUTH_TOKEN_FILE)
+
+    for source_path in token_sources:
+        if source_path and os.path.exists(source_path):
+            try:
+                creds = Credentials.from_authorized_user_file(source_path, scopes)
+                break
+            except Exception as exc:
+                logger.warning("No se pudo leer token OAuth desde %s: %s", source_path, exc)
+
+    if creds and creds.expired and creds.refresh_token:
+        try:
+            creds.refresh(Request())
+            _persist_refreshed_token_safe(creds.to_json())
+        except Exception as exc:
+            raise RuntimeError(
+                f"Falló el refresh del token OAuth de Google Calendar ({type(exc).__name__}: {exc}). "
+                "Regenerá google-oauth-token.json en local con refresh_token y actualizá el Secret File en Render."
+            ) from exc
+
+    if not creds or not creds.valid:
+        if _is_headless_cloud_runtime():
+            raise RuntimeError(
+                f"Credenciales OAuth inválidas o faltantes en {GOOGLE_OAUTH_TOKEN_FILE}. "
+                "En Render no se puede abrir navegador para login interactivo; actualizá el Secret File."
+            )
+        from google_auth_oauthlib.flow import InstalledAppFlow
+
+        if not os.path.exists(GOOGLE_OAUTH_CLIENT_FILE):
+            raise FileNotFoundError(
+                f"No se encontró el archivo de cliente OAuth: {GOOGLE_OAUTH_CLIENT_FILE}"
+            )
+        flow = InstalledAppFlow.from_client_secrets_file(
+            GOOGLE_OAUTH_CLIENT_FILE, scopes=scopes
+        )
+        creds = flow.run_local_server(port=0, access_type="offline", prompt="consent")
+        _persist_refreshed_token_safe(creds.to_json())
+
+    return build("calendar", "v3", credentials=creds, cache_discovery=False)
+
+
+def _create_google_calendar_event_sync(
+    titulo: str,
+    start_dt: datetime,
+    end_dt: datetime,
+    direccion: str,
+    cliente: str = "",
+    notas: str = "",
+    timezone_name: str = DEFAULT_TIMEZONE,
+    calendar_id: str = "primary",
+) -> dict[str, Any]:
+    """Crea el evento real usando Google Calendar API v3 con OAuth (ejecutado en threadpool)."""
+    service = _get_google_calendar_service_oauth()
+    owner_label = os.getenv("OFICIO_PRO_DISPLAY_NAME", "").strip()
+
+    desc_parts = ["Agendado automáticamente desde el asistente WhatsApp de Oficio Pro."]
+    if owner_label:
+        desc_parts.append(f"Profesional: {owner_label}")
+    if cliente.strip():
+        desc_parts.append(f"Cliente: {cliente.strip()}")
+    if notas.strip():
+        desc_parts.append(f"Notas: {notas.strip()}")
+
+    event_body: dict[str, Any] = {
+        "summary": titulo,
+        "description": "\n".join(desc_parts),
+        "start": {"dateTime": start_dt.isoformat(), "timeZone": timezone_name},
+        "end": {"dateTime": end_dt.isoformat(), "timeZone": timezone_name},
+    }
+    if direccion.strip():
+        event_body["location"] = direccion.strip()
+
+    created = (
+        service.events()
+        .insert(calendarId=calendar_id, body=event_body)
+        .execute()
+    )
+    return {
+        "ok": True,
+        "mock": False,
+        "auth_mode": "oauth",
+        "calendar_id": calendar_id,
+        "event_id": created.get("id"),
+        "html_link": created.get("htmlLink"),
+        "titulo": created.get("summary", titulo),
+        "cliente": cliente.strip(),
+        "inicio": start_dt.isoformat(),
+        "fin": end_dt.isoformat(),
+        "direccion": direccion.strip(),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Instancia del servidor MCP (v2.3.0: MCPServer reemplaza a FastMCP de 1.x)
+# Se nombra `mcp` para autodescubrimiento directo con `mcp dev mcp_server.py`.
+# ---------------------------------------------------------------------------
+mcp = MCPServer("OficioProAssistant")
+
+
+@mcp.tool()
+async def crear_presupuesto(
+    title: Annotated[str, Field(min_length=1, description="Título general del presupuesto (ej: 'Instalación de 4 térmicas en tablero').")],
+    client_name: Annotated[str, Field(min_length=1, description="Nombre completo o razón social del cliente.")],
+    items: Annotated[list[BudgetItemInput], Field(min_length=1, description="Lista de trabajos/mano de obra (mínimo 1 ítem).")],
+    client_zone: Annotated[str, Field(default="", description="Barrio o zona del cliente (ej: 'Caballito').")] = "",
+    client_address: Annotated[str, Field(default="", description="Dirección exacta del trabajo.")] = "",
+    client_phone: Annotated[str, Field(default="", description="Teléfono del cliente.")] = "",
+    materials: Annotated[list[MaterialItemInput], Field(default=[], description="Lista opcional de materiales (Plan Gratis: máx 5).")] = [],
+    status: Annotated[BudgetStatus, Field(default="borrador", description="Estado del presupuesto. En Plan Gratis debe ser 'borrador'.")] = "borrador",
+    discount_amount: Annotated[float, Field(default=0.0, ge=0, description="Descuento en monto fijo (>= 0).")] = 0.0,
+    discount_reason: Annotated[str, Field(default="", description="Motivo del descuento.")] = "",
+    incluir_iva: Annotated[bool, Field(default=False, description="Si es True suma 21% de IVA sobre el subtotal.")] = False,
+    validity_days: Annotated[int, Field(default=15, ge=1, le=365, description="Días de validez del presupuesto (1 a 365).")] = 15,
+    exclude_materials_note: Annotated[bool, Field(default=False, description="True si aclara que no incluye materiales.")] = False,
+    payment_terms: Annotated[
+        str,
+        Field(
+            default="50% de seña al aprobar el presupuesto y 50% al finalizar el trabajo.",
+            description="Condiciones de pago.",
+        ),
+    ] = "50% de seña al aprobar el presupuesto y 50% al finalizar el trabajo.",
+    notes: Annotated[str, Field(default="", description="Observaciones o notas adicionales.")] = "",
+    anticipo_monto: Annotated[float, Field(default=0.0, ge=0, description="Monto de seña/anticipo (>= 0).")] = 0.0,
+    anticipo_cobrado: Annotated[bool, Field(default=False, description="True si el anticipo ya fue cobrado.")] = False,
+) -> dict[str, Any]:
+    """
+    Crea un presupuesto real en Oficio Pro mediante POST /api/budgets.
+    Devuelve el id (UUID), budget_number (ej: P-2026-005), subtotal, iva_amount, total y estado.
+    """
+    tz = _resolve_timezone()
+    fecha_vencimiento = (
+        datetime.now(tz).date() + timedelta(days=validity_days)
+    ).isoformat()
+
+    payload = {
+        "title": title.strip(),
+        "status": status,
+        "client_name": client_name.strip(),
+        "client_phone": client_phone.strip(),
+        "client_zone": client_zone.strip(),
+        "client_address": client_address.strip(),
+        "items": [
+            {
+                "id": str(uuid.uuid4()),
+                "title": item.title.strip(),
+                "description": item.description.strip(),
+                "quantity": item.quantity,
+                "unit": item.unit,
+                "unit_price": item.unit_price,
+            }
+            for item in items
+        ],
+        "materials": [
+            {
+                "id": str(uuid.uuid4()),
+                "descripcion": mat.descripcion.strip(),
+                "cantidad": mat.cantidad,
+                "unidad": mat.unidad,
+                **(
+                    {"costo_estimado": mat.costo_estimado}
+                    if mat.costo_estimado is not None
+                    else {}
+                ),
+                "aporta_cliente": mat.aporta_cliente,
+            }
+            for mat in materials
+        ],
+        "discount_amount": discount_amount,
+        "discount_reason": discount_reason.strip(),
+        "incluir_iva": incluir_iva,
+        "validity_days": validity_days,
+        "fecha_vencimiento": fecha_vencimiento,
+        "show_validity": True,
+        "exclude_materials_note": exclude_materials_note,
+        "show_payment_terms": True,
+        "payment_terms": payment_terms.strip(),
+        "notes": notes.strip(),
+        "anticipo_monto": anticipo_monto,
+        "anticipo_cobrado": anticipo_cobrado,
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
+            token = await _get_oficio_pro_token(client)
+            headers = {
+                "Authorization": f"Bearer {token}",
+                "Content-Type": "application/json",
+                "X-Requested-With": "XMLHttpRequest",
+            }
+            resp = await client.post(
+                f"{OFICIO_PRO_API_URL}/api/budgets", json=payload, headers=headers
+            )
+
+            if resp.status_code == 401:
+                token = await _get_oficio_pro_token(client, force_refresh=True)
+                headers["Authorization"] = f"Bearer {token}"
+                resp = await client.post(
+                    f"{OFICIO_PRO_API_URL}/api/budgets", json=payload, headers=headers
+                )
+
+        if resp.status_code not in (200, 201):
+            try:
+                err_body = resp.json()
+            except Exception:
+                err_body = {"error": resp.text[:300]}
+            err_result = {
+                "ok": False,
+                "http_status": resp.status_code,
+                "error": err_body.get("error", "Error creando presupuesto en Oficio Pro."),
+                "code": err_body.get("code"),
+            }
+            logger.error("crear_presupuesto rechazado: %s", err_result)
+            return err_result
+
+        data = resp.json()
+        budget = data.get("budget") if isinstance(data, dict) else {}
+        if not isinstance(budget, dict):
+            budget = {}
+
+        result = {
+            "ok": True,
+            "id": budget.get("id") or data.get("id"),
+            "budget_number": budget.get("budget_number") or data.get("budget_number"),
+            "status": budget.get("status") or status,
+            "client_name": budget.get("client_name") or client_name.strip(),
+            "client_phone": budget.get("client_phone") or client_phone.strip(),
+            "client_zone": budget.get("client_zone") or client_zone.strip(),
+            "subtotal": budget.get("subtotal"),
+            "iva_amount": budget.get("iva_amount"),
+            "total": budget.get("total"),
+            "fecha_vencimiento": budget.get("fecha_vencimiento") or fecha_vencimiento,
+        }
+        logger.info("crear_presupuesto OK: id=%s number=%s", result["id"], result["budget_number"])
+        return result
+    except Exception as exc:
+        logger.exception("Excepción en crear_presupuesto para cliente=%s", client_name)
+        return {
+            "ok": False,
+            "error": f"{type(exc).__name__}: {exc}",
+        }
+
+
+@mcp.tool()
+async def agendar_trabajo(
+    titulo: Annotated[str, Field(min_length=1, description="Título del evento en calendario (ej: 'Visita eléctrica - Juan').")],
+    fecha_iso: Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$", description="Fecha en formato YYYY-MM-DD.")],
+    hora_inicio: Annotated[str, Field(pattern=r"^\d{2}:\d{2}$", description="Hora de inicio en formato 24h HH:MM (ej: '10:00').")],
+    duracion_horas: Annotated[float, Field(default=1.0, gt=0, le=24, description="Duración estimada en horas (ej: 1.5).")] = 1.0,
+    direccion: Annotated[str, Field(default="", description="Dirección o zona donde se realiza la visita/trabajo.")] = "",
+    cliente: Annotated[str, Field(default="", description="Nombre opcional del cliente.")] = "",
+    notas: Annotated[str, Field(default="", description="Notas opcionales del trabajo.")] = "",
+) -> dict[str, Any]:
+    """
+    Agenda una visita o trabajo en Google Calendar vía OAuth.
+    Respeta OFICIO_PRO_CALENDAR_ENABLED y OFICIO_PRO_CALENDAR_ID por perfil.
+    Si MOCK_CALENDAR=true en .env, devuelve un evento simulado sin requerir credenciales de Google.
+    """
+    tz = _resolve_timezone()
+    try:
+        start_dt = datetime.strptime(
+            f"{fecha_iso.strip()} {hora_inicio.strip()}", "%Y-%m-%d %H:%M"
+        ).replace(tzinfo=tz)
+    except ValueError as exc:
+        return {"ok": False, "error": f"Fecha u hora inválida: {exc}"}
+
+    end_dt = start_dt + timedelta(hours=duracion_horas)
+
+    calendar_enabled, target_calendar_id = _get_effective_calendar_config()
+    if not calendar_enabled or not target_calendar_id:
+        return {
+            "ok": False,
+            "calendar_linked": False,
+            "error": (
+                "Este perfil todavía no tiene un Google Calendar vinculado para agendar "
+                "automáticamente. El presupuesto o resumen igual podés enviarlo."
+            ),
+        }
+
+    if MOCK_CALENDAR:
+        mock_id = f"mock_evt_{uuid.uuid4().hex[:10]}"
+        return {
+            "ok": True,
+            "mock": True,
+            "calendar_id": target_calendar_id,
+            "event_id": mock_id,
+            "titulo": titulo.strip(),
+            "cliente": cliente.strip(),
+            "inicio": start_dt.isoformat(),
+            "fin": end_dt.isoformat(),
+            "direccion": direccion.strip(),
+            "html_link": f"https://calendar.google.com/calendar/event?eid={mock_id}",
+        }
+
+    try:
+        return await asyncio.to_thread(
+            _create_google_calendar_event_sync,
+            titulo.strip(),
+            start_dt,
+            end_dt,
+            direccion.strip(),
+            cliente.strip(),
+            notas.strip(),
+            tz.key,
+            target_calendar_id,
+        )
+    except Exception as exc:
+        logger.exception("Error agendando en Google Calendar (%s)", target_calendar_id)
+        return {
+            "ok": False,
+            "error": f"Error agendando en Google Calendar ({target_calendar_id}): {exc}",
+        }
+
+
+async def enviar_whatsapp(
+    numero: Annotated[str, Field(min_length=8, description="Número destino en formato internacional sin '+' (ej: '5491154328890').")],
+    mensaje: Annotated[str, Field(min_length=1, max_length=4096, description="Texto del mensaje a enviar por WhatsApp.")],
+) -> str:
+    """
+    Envía un mensaje de texto saliente mediante Meta WhatsApp Cloud API.
+    Devuelve el wamid generado por Meta o el detalle de error.
+    """
+    if not WHATSAPP_TOKEN or not WHATSAPP_PHONE_NUMBER_ID:
+        msg = "ERROR: Faltan WHATSAPP_TOKEN (o WHATSAPP_ACCESS_TOKEN) o WHATSAPP_PHONE_NUMBER_ID en el .env."
+        logger.error(msg)
+        return msg
+
+    candidates = _candidate_whatsapp_recipients(numero)
+    if not candidates or len(candidates[0]) < 8:
+        msg = f"ERROR: Número de teléfono inválido: {numero}"
+        logger.error(msg)
+        return msg
+
+    url = f"https://graph.facebook.com/{WHATSAPP_API_VERSION}/{WHATSAPP_PHONE_NUMBER_ID}/messages"
+    headers = {
+        "Authorization": f"Bearer {WHATSAPP_TOKEN}",
+        "Content-Type": "application/json",
+    }
+    body_text = mensaje.strip()
+
+    try:
+        async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
+            last_error = ""
+            for idx, clean_to in enumerate(candidates):
+                payload = {
+                    "messaging_product": "whatsapp",
+                    "recipient_type": "individual",
+                    "to": clean_to,
+                    "type": "text",
+                    "text": {"preview_url": False, "body": body_text},
+                }
+                resp = await client.post(url, json=payload, headers=headers)
+                if resp.status_code in (200, 201):
+                    data = resp.json()
+                    messages = data.get("messages") or []
+                    wamid = messages[0].get("id") if messages else "desconocido"
+                    logger.info("WhatsApp enviado a %s (wamid=%s)", clean_to, wamid)
+                    return f"OK: Mensaje enviado a {clean_to} (wamid={wamid})"
+
+                last_error = f"HTTP {resp.status_code}: {resp.text[:500]}"
+                logger.warning(
+                    "Fallo enviando WhatsApp a %s (intento %d/%d): %s",
+                    clean_to,
+                    idx + 1,
+                    len(candidates),
+                    last_error,
+                )
+                if "131030" not in resp.text:
+                    break
+
+            err_msg = f"ERROR {last_error} enviando WhatsApp a {numero}"
+            logger.error(err_msg)
+            return err_msg
+    except Exception as exc:
+        logger.exception("Excepción enviando WhatsApp a %s", numero)
+        return f"ERROR excepción enviando WhatsApp a {numero}: {exc}"
+
+
+@mcp.tool()
+async def enviar_presupuesto_pdf_whatsapp(
+    budget_id: Annotated[str, Field(min_length=1, description="UUID del presupuesto creado en Oficio Pro.")],
+    numero: Annotated[str, Field(min_length=8, description="Número destino en formato internacional sin '+' (ej: '5491154328890').")],
+    budget_number: Annotated[str, Field(default="", description="Número visible del presupuesto (ej: 'P-2026-005').")] = "",
+    caption: Annotated[str, Field(default="", max_length=1024, description="Texto breve opcional acompañando el PDF.")] = "",
+) -> str:
+    """
+    Descarga el PDF autenticado de un presupuesto desde Oficio Pro (GET /api/budgets/{id}/pdf),
+    lo sube a Meta WhatsApp Media API y lo envía como documento por WhatsApp Cloud API.
+    """
+    if not WHATSAPP_TOKEN or not WHATSAPP_PHONE_NUMBER_ID:
+        msg = "ERROR: Faltan WHATSAPP_TOKEN (o WHATSAPP_ACCESS_TOKEN) o WHATSAPP_PHONE_NUMBER_ID en el .env."
+        logger.error(msg)
+        return msg
+
+    candidates = _candidate_whatsapp_recipients(numero)
+    if not candidates or len(candidates[0]) < 8:
+        msg = f"ERROR: Número de teléfono inválido: {numero}"
+        logger.error(msg)
+        return msg
+
+    try:
+        clean_budget_id = _validate_uuid_id(budget_id)
+    except ValueError as exc:
+        logger.warning("Rechazado budget_id no-UUID: %s", budget_id)
+        return f"ERROR: {exc}"
+
+    pdf_url = f"{OFICIO_PRO_API_URL}/api/budgets/{clean_budget_id}/pdf"
+    media_url = f"https://graph.facebook.com/{WHATSAPP_API_VERSION}/{WHATSAPP_PHONE_NUMBER_ID}/media"
+    messages_url = f"https://graph.facebook.com/{WHATSAPP_API_VERSION}/{WHATSAPP_PHONE_NUMBER_ID}/messages"
+
+    try:
+        async with httpx.AsyncClient(timeout=HTTP_TIMEOUT) as client:
+            token = await _get_oficio_pro_token(client)
+            api_headers = {
+                "Authorization": f"Bearer {token}",
+                "X-Requested-With": "XMLHttpRequest",
+            }
+            pdf_resp = await client.get(pdf_url, headers=api_headers)
+            if pdf_resp.status_code == 401:
+                token = await _get_oficio_pro_token(client, force_refresh=True)
+                api_headers["Authorization"] = f"Bearer {token}"
+                pdf_resp = await client.get(pdf_url, headers=api_headers)
+
+            if pdf_resp.status_code != 200 or not pdf_resp.content:
+                err = f"ERROR descargando PDF (HTTP {pdf_resp.status_code}): {pdf_resp.text[:300]}"
+                logger.error(err)
+                return err
+
+            default_name = (
+                f"Presupuesto-{budget_number.strip()}.pdf"
+                if budget_number.strip()
+                else f"Presupuesto-{clean_budget_id[:8]}.pdf"
+            )
+            filename = _extract_filename_from_header(
+                pdf_resp.headers.get("content-disposition"), default_name
+            )
+
+            wa_headers = {"Authorization": f"Bearer {WHATSAPP_TOKEN}"}
+            upload_resp = await client.post(
+                media_url,
+                headers=wa_headers,
+                data={"messaging_product": "whatsapp", "type": "application/pdf"},
+                files={"file": (filename, pdf_resp.content, "application/pdf")},
+            )
+            if upload_resp.status_code not in (200, 201):
+                err = f"ERROR subiendo PDF a Meta Media API (HTTP {upload_resp.status_code}): {upload_resp.text[:300]}"
+                logger.error(err)
+                return err
+
+            media_id = (upload_resp.json() or {}).get("id")
+            if not media_id:
+                return "ERROR: Meta Media API no devolvió media_id."
+
+            last_error = ""
+            for idx, clean_to in enumerate(candidates):
+                doc_payload: dict[str, Any] = {
+                    "messaging_product": "whatsapp",
+                    "recipient_type": "individual",
+                    "to": clean_to,
+                    "type": "document",
+                    "document": {
+                        "id": media_id,
+                        "filename": filename,
+                    },
+                }
+                if caption.strip():
+                    doc_payload["document"]["caption"] = caption.strip()
+
+                send_resp = await client.post(
+                    messages_url,
+                    headers={**wa_headers, "Content-Type": "application/json"},
+                    json=doc_payload,
+                )
+                if send_resp.status_code in (200, 201):
+                    data = send_resp.json()
+                    messages = data.get("messages") or []
+                    wamid = messages[0].get("id") if messages else "desconocido"
+                    logger.info("PDF WhatsApp enviado a %s (%s, wamid=%s)", clean_to, filename, wamid)
+                    return f"OK: PDF '{filename}' enviado a {clean_to} (wamid={wamid})"
+
+                last_error = f"HTTP {send_resp.status_code}: {send_resp.text[:400]}"
+                logger.warning(
+                    "Fallo enviando PDF a %s (intento %d/%d): %s",
+                    clean_to,
+                    idx + 1,
+                    len(candidates),
+                    last_error,
+                )
+                if "131030" not in send_resp.text:
+                    break
+
+            err_msg = f"ERROR {last_error} enviando PDF a {numero}"
+            logger.error(err_msg)
+            return err_msg
+    except Exception as exc:
+        logger.exception("Excepción enviando PDF de presupuesto %s a %s", budget_id, numero)
+        return f"ERROR excepción enviando PDF a {numero}: {exc}"
+
+
+if __name__ == "__main__":
+    transport = os.getenv("MCP_TRANSPORT", "stdio").strip().lower()
+    if transport == "streamable-http":
+        host = os.getenv("MCP_HOST", "127.0.0.1").strip()
+        port = int(os.getenv("MCP_PORT", "8001"))
+        mcp.run(transport="streamable-http", host=host, port=port)
+    else:
+        mcp.run(transport="stdio")  

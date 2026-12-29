@@ -1,0 +1,1460 @@
+"""
+Servidor FastAPI para el webhook de WhatsApp Cloud API de Oficio Pro.
+Orquesta Gemini Interactions API (gemini-3.5-flash-lite) + servidor MCP local
+(mcp_server.py, SDK mcp==2.3.0) para crear presupuestos, enviar resúmenes,
+adjuntar el PDF autenticado y agendar trabajos.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import calendar
+import hashlib
+import hmac
+import json
+import logging
+import os
+import re
+import time
+import uuid
+from contextlib import asynccontextmanager
+from datetime import date, datetime, timedelta
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import httpx
+from dotenv import load_dotenv
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
+from fastapi.responses import JSONResponse, PlainTextResponse
+from google import genai
+from google.genai import types
+from mcp.client.session import ClientSession
+from mcp.client.stdio import StdioServerParameters, stdio_client
+
+load_dotenv()
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger("oficiopro.whatsapp")
+
+# ---------------------------------------------------------------------------
+# Configuración desde entorno
+# ---------------------------------------------------------------------------
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
+GEMINI_FALLBACK_MODEL = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-2.5-flash").strip()
+AUDIO_TRANSCRIBE_MODEL = os.getenv(
+    "AUDIO_TRANSCRIBE_MODEL", GEMINI_FALLBACK_MODEL
+).strip()
+GEMINI_TIMEOUT_MS = int(os.getenv("GEMINI_TIMEOUT_MS", "90000"))
+
+WHATSAPP_VERIFY_TOKEN = os.getenv("WHATSAPP_VERIFY_TOKEN", "").strip()
+WHATSAPP_APP_SECRET = os.getenv("WHATSAPP_APP_SECRET", "").strip()
+WHATSAPP_TOKEN = (
+    os.getenv("WHATSAPP_TOKEN", "").strip()
+    or os.getenv("WHATSAPP_ACCESS_TOKEN", "").strip()
+)
+WHATSAPP_PHONE_NUMBER_ID = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "").strip()
+WHATSAPP_API_VERSION = os.getenv("WHATSAPP_API_VERSION", "v22.0").strip()
+
+DEFAULT_TIMEZONE = os.getenv("DEFAULT_TIMEZONE", "America/Argentina/Buenos_Aires").strip()
+
+ALLOWED_PHONE_NUMBERS = {
+    re.sub(r"\D+", "", p)
+    for p in os.getenv("ALLOWED_PHONE_NUMBERS", "").split(",")
+    if re.sub(r"\D+", "", p)
+}
+
+USER_PROFILES_JSON = os.getenv("USER_PROFILES_JSON", "").strip()
+
+MCP_SERVER_SCRIPT = os.getenv("MCP_SERVER_SCRIPT", "mcp_server.py").strip()
+PYTHON_EXECUTABLE = os.getenv("PYTHON_EXECUTABLE", "").strip() or os.sys.executable
+MAX_TOOL_ROUNDS = int(os.getenv("MAX_TOOL_ROUNDS", "6"))
+DEDUP_TTL_SECONDS = int(os.getenv("DEDUP_TTL_SECONDS", "600"))
+HISTORY_TTL_SECONDS = int(os.getenv("HISTORY_TTL_SECONDS", "900"))
+HISTORY_MAX_TURNS = int(os.getenv("HISTORY_MAX_TURNS", "6"))
+
+SYSTEM_INSTRUCTION = """Eres el asistente operativo de Oficio Pro por WhatsApp para trabajadores de oficio en Argentina (electricistas, plomeros, gasistas, técnicos).
+Tu trabajo es ayudar a crear presupuestos reales, agendar visitas/trabajos y enviar confirmaciones por WhatsApp.
+
+Reglas estrictas:
+1. Cuando el usuario pida crear o cotizar un presupuesto con datos suficientes (cliente, trabajo/ítem, precio o monto), llama a la tool `crear_presupuesto`.
+2. Si el usuario no indica un `title` explícito para el presupuesto, usa la descripción corta del primer ítem (ej.: "Instalación de ventilador de techo") y NO frenes el flujo pidiendo título aparte.
+3. Si el usuario indica barrio o zona (por ejemplo "para Juan Bebelo de Devoto" o "en Caballito"), separa `client_name` ("Juan Bebelo") y `client_zone` ("Devoto").
+4. Para el plan actual de Oficio Pro, usa `status="borrador"` salvo que el usuario pida explícitamente otro estado válido.
+5. Si el usuario da un monto total para un único trabajo sin desglosar, crea 1 ítem con `quantity=1`, `unit="unidad"` y `unit_price` correspondiente.
+6. Cuando el usuario pida agendar una visita o trabajo:
+  - Tenés en cuenta los mensajes recientes de la conversación con ese remitente para completar fecha, hora, duración, cliente o dirección que ya haya dicho antes.
+  - Si falta fecha o falta hora (o rango horario) incluso sumando el historial reciente, NO llames a `agendar_trabajo`: respondé pidiendo brevemente lo que falta.
+  - Si tenés fecha y hora, llama a `agendar_trabajo` usando zona horaria `America/Argentina/Buenos_Aires` con `titulo`, `fecha_iso` (YYYY-MM-DD), `hora_inicio` (HH:MM), `duracion_horas`, `direccion`, `cliente`, `notas`.
+  - Distingue "este jueves" / "el jueves" (próxima ocurrencia desde hoy) de "el jueves que viene" / "próximo jueves" / "la semana que viene" (+7 días si ya caía en esta semana).
+7. Al terminar de ejecutar las tools necesarias, redacta una respuesta breve, clara y en español rioplatense con el resumen del presupuesto o del turno agendado. Usa formato limpio de WhatsApp (sin asteriscos dobles ni `*Campo:*` literales).
+8. No inventes IDs ni confirmaciones de envío si una tool devolvió error.
+"""
+
+# ---------------------------------------------------------------------------
+# Clientes y estado en memoria
+# ---------------------------------------------------------------------------
+genai_client = (
+    genai.Client(
+        api_key=GEMINI_API_KEY,
+        http_options=types.HttpOptions(timeout=GEMINI_TIMEOUT_MS),
+    )
+    if GEMINI_API_KEY
+    else None
+)
+_seen_messages: dict[str, float] = {}
+_seen_lock = asyncio.Lock()
+_sender_locks: dict[str, asyncio.Lock] = {}
+_sender_locks_guard = asyncio.Lock()
+
+# Memoria corta por remitente: key -> (last_updated_monotonic, list[dict[role, text]])
+_sender_history: dict[str, tuple[float, list[dict[str, str]]]] = {}
+_history_lock = asyncio.Lock()
+
+PDF_AUTO_SEND_ENABLED = os.getenv("PDF_AUTO_SEND_ENABLED", "true").strip().lower() in (
+    "1",
+    "true",
+    "yes",
+    "si",
+)
+PDF_AUTO_SEND_CAPTION = os.getenv(
+    "PDF_AUTO_SEND_CAPTION", "Te comparto el presupuesto en PDF."
+).strip()
+
+_WEEKDAYS_ES = {
+    "lunes": 0,
+    "martes": 1,
+    "miercoles": 2,
+    "miércoles": 2,
+    "jueves": 3,
+    "viernes": 4,
+    "sabado": 5,
+    "sábado": 5,
+    "domingo": 6,
+}
+
+
+def _normalize_digits(phone: str) -> str:
+    return re.sub(r"\D+", "", phone or "")
+
+
+def _history_key(phone: str) -> str:
+    digits = _normalize_digits(phone)
+    if digits.startswith("541115") and len(digits) == 14:
+        return "54911" + digits[6:]
+    return digits or "default"
+
+
+def _load_user_profiles() -> dict[str, dict[str, Any]]:
+    profiles: dict[str, dict[str, Any]] = {}
+    if USER_PROFILES_JSON:
+        try:
+            raw = json.loads(USER_PROFILES_JSON)
+            if isinstance(raw, dict):
+                for phone_key, profile_data in raw.items():
+                    normalized = _history_key(str(phone_key))
+                    if normalized and isinstance(profile_data, dict):
+                        profiles[normalized] = profile_data
+        except Exception as exc:
+            logger.warning("USER_PROFILES_JSON inválido: %s", exc)
+    return profiles
+
+
+def _resolve_user_profile(sender_phone: str) -> dict[str, Any]:
+    key = _history_key(sender_phone)
+    profiles = _load_user_profiles()
+    if key in profiles:
+        return {"user_key": key, **profiles[key]}
+
+    return {
+        "user_key": key,
+        "display_name": "Oficio Pro",
+        "budget_prefix": "P",
+        "calendar_enabled": True,
+        "calendar_id": os.getenv("GOOGLE_CALENDAR_ID", "primary").strip(),
+    }
+
+
+async def _get_conversation_context(sender_phone: str) -> str:
+    key = _history_key(sender_phone)
+    now = time.monotonic()
+    async with _history_lock:
+        entry = _sender_history.get(key)
+        if not entry:
+            return ""
+        ts, turns = entry
+        if now - ts > HISTORY_TTL_SECONDS:
+            _sender_history.pop(key, None)
+            return ""
+        if not turns:
+            return ""
+        lines = [
+            f"{'Usuario' if t['role'] == 'user' else 'Asistente'}: {t['text']}"
+            for t in turns[-HISTORY_MAX_TURNS:]
+        ]
+        return "\n".join(lines)
+
+
+async def _append_conversation_turn(sender_phone: str, role: str, text: str) -> None:
+    clean = (text or "").strip()
+    if not clean:
+        return
+    key = _history_key(sender_phone)
+    now = time.monotonic()
+    async with _history_lock:
+        _, turns = _sender_history.get(key, (now, []))
+        turns = list(turns)
+        turns.append({"role": role, "text": clean[:400]})
+        if len(turns) > HISTORY_MAX_TURNS * 2:
+            turns = turns[-(HISTORY_MAX_TURNS * 2) :]
+        _sender_history[key] = (now, turns)
+
+
+def _get_calendar_tz() -> ZoneInfo:
+    try:
+        return ZoneInfo(DEFAULT_TIMEZONE)
+    except Exception:
+        return ZoneInfo("America/Argentina/Buenos_Aires")
+
+
+def _build_runtime_system_instruction() -> str:
+    now_local = datetime.now(_get_calendar_tz())
+    return (
+        f"{SYSTEM_INSTRUCTION}\n"
+        f"Contexto temporal actual: hoy es {now_local.strftime('%Y-%m-%d')} "
+        f"({now_local.strftime('%A')}), hora local {now_local.strftime('%H:%M')} "
+        f"en zona horaria {DEFAULT_TIMEZONE}."
+    )
+
+
+def _safe_date(year: int, month: int, day: int) -> date | None:
+    if not (1 <= month <= 12):
+        return None
+    max_day = calendar.monthrange(year, month)[1]
+    if not (1 <= day <= max_day):
+        return None
+    return date(year, month, day)
+
+
+def _infer_date_from_text(user_text: str, tz: ZoneInfo) -> str | None:
+    text = (user_text or "").lower()
+    now_local = datetime.now(tz)
+    today = now_local.date()
+
+    m_iso = re.search(r"\b(\d{4})-(\d{2})-(\d{2})\b", text)
+    if m_iso:
+        d = _safe_date(int(m_iso.group(1)), int(m_iso.group(2)), int(m_iso.group(3)))
+        if d:
+            return d.isoformat()
+
+    m_dmy = re.search(r"\b([0-3]?\d)/([01]?\d)(?:/(\d{2,4}))?\b", text)
+    if m_dmy:
+        day = int(m_dmy.group(1))
+        month = int(m_dmy.group(2))
+        year_raw = m_dmy.group(3)
+        if year_raw:
+            year = int(year_raw) + (2000 if len(year_raw) == 2 else 0)
+        else:
+            year = today.year
+            candidate = _safe_date(year, month, day)
+            if candidate and candidate < today - timedelta(days=30):
+                year += 1
+        d = _safe_date(year, month, day)
+        if d:
+            return d.isoformat()
+
+    if "pasado mañana" in text or "pasado manana" in text:
+        return (today + timedelta(days=2)).isoformat()
+    if "mañana" in text or "manana" in text:
+        if not re.search(r"\b(?:de|por)\s+la\s+mañana\b", text):
+            return (today + timedelta(days=1)).isoformat()
+    if re.search(r"\bhoy\b", text):
+        return today.isoformat()
+
+    wants_next_week = bool(
+        re.search(
+            r"\b(?:que\s+viene|próxim[oa]|proxim[oa]|siguiente|semana\s+que\s+viene)\b",
+            text,
+        )
+    )
+    for name, target_wd in _WEEKDAYS_ES.items():
+        if re.search(
+            rf"\b(?:para\s+)?(?:el\s+|este\s+|próxim[oa]\s+|proxim[oa]\s+)?{name}\b",
+            text,
+        ):
+            days_ahead = (target_wd - today.weekday()) % 7
+            if wants_next_week:
+                days_ahead = days_ahead + 7 if days_ahead > 0 else 7
+            elif days_ahead == 0 and re.search(
+                r"\b(?:que\s+viene|próxim[oa]|proxim[oa])\b", text
+            ):
+                days_ahead = 7
+            return (today + timedelta(days=days_ahead)).isoformat()
+
+    return None
+
+
+def _infer_time_from_text(user_text: str) -> tuple[str | None, float | None]:
+    text = (user_text or "").lower()
+
+    m_range = re.search(
+        r"\b(?:de|desde)(?:\s+las)?\s+([01]?\d|2[0-3])(?::([0-5]\d))?\s*"
+        r"(?:de\s+la\s+(?:mañana|manana|tarde|noche)|am|pm)?\s+"
+        r"(?:a|hasta)(?:\s+las)?\s+([01]?\d|2[0-3])(?::([0-5]\d))?\s*"
+        r"(?:de\s+la\s+(?:mañana|manana|tarde|noche)|del\s+mediodía|del\s+mediodia|am|pm)?\b",
+        text,
+    )
+    if m_range:
+        sh, sm = int(m_range.group(1)), int(m_range.group(2) or 0)
+        eh, em = int(m_range.group(3)), int(m_range.group(4) or 0)
+        if ("tarde" in text or "noche" in text or "pm" in text) and sh < 12:
+            sh += 12
+        if ("tarde" in text or "noche" in text or "pm" in text) and eh < 12:
+            eh += 12
+        if eh < sh and eh <= 12:
+            eh += 12
+        start_min = sh * 60 + sm
+        end_min = eh * 60 + em
+        dur = round((end_min - start_min) / 60.0, 2) if end_min > start_min else 1.0
+        return f"{sh:02d}:{sm:02d}", (dur if 0 < dur <= 24 else 1.0)
+
+    m_at = re.search(
+        r"\b(?:a\s+las|las)\s+([01]?\d|2[0-3])(?::([0-5]\d))?\s*(?:hs|h|am|pm)?\b",
+        text,
+    )
+    if m_at:
+        h, m = int(m_at.group(1)), int(m_at.group(2) or 0)
+        if ("tarde" in text or "noche" in text or "pm" in text) and h < 12:
+            h += 12
+        return f"{h:02d}:{m:02d}", 1.0
+
+    m_hm = re.search(r"\b([01]?\d|2[0-3])[:h]([0-5]\d)\b", text)
+    if m_hm:
+        return f"{int(m_hm.group(1)):02d}:{m_hm.group(2)}", 1.0
+
+    return None, None
+
+
+def _build_missing_schedule_question(
+    fecha_iso: str | None, hora_inicio: str | None, user_text: str
+) -> str:
+    missing: list[str] = []
+    if not fecha_iso:
+        missing.append("la fecha o día (ej.: mañana o 24/12)")
+    if not hora_inicio:
+        missing.append("la hora o rango horario (ej.: a las 16:00 o de 9 a 12)")
+
+    if not missing:
+        return "Indicame un poco más de detalle del trabajo para agendarlo."
+
+    detalle = f' para "{user_text.strip()[:70]}"' if user_text.strip() else ""
+    return (
+        f"Para agendar la visita{detalle}, me falta confirmar "
+        + " y ".join(missing)
+        + "."
+    )
+
+
+def _normalize_agendar_args(
+    raw_args: dict[str, Any], user_text: str = "", context_text: str = ""
+) -> tuple[dict[str, Any] | None, str | None]:
+    tz = _get_calendar_tz()
+    args = dict(raw_args or {})
+    combined_text = f"{context_text}\n{user_text}".strip()
+
+    fecha_iso = str(args.get("fecha_iso") or "").strip()
+    fecha_hora = str(args.get("fecha_hora") or "").strip()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", fecha_iso) and fecha_hora:
+        m = re.match(r"^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})", fecha_hora)
+        if m:
+            fecha_iso = m.group(1)
+            if not args.get("hora_inicio"):
+                args["hora_inicio"] = m.group(2)
+
+    inferred_date = _infer_date_from_text(user_text, tz) or _infer_date_from_text(
+        combined_text, tz
+    )
+    if inferred_date:
+        fecha_iso = inferred_date
+    elif not re.fullmatch(r"\d{4}-\d{2}-\d{2}", fecha_iso):
+        fecha_iso = ""
+
+    inferred_start, inferred_dur = _infer_time_from_text(user_text)
+    if not inferred_start:
+        inferred_start, inferred_dur = _infer_time_from_text(combined_text)
+
+    hora_inicio = str(args.get("hora_inicio") or "").strip()
+    if inferred_start:
+        hora_inicio = inferred_start
+    elif not re.fullmatch(r"\d{2}:\d{2}", hora_inicio):
+        hora_inicio = ""
+
+    if not fecha_iso or not hora_inicio:
+        return None, _build_missing_schedule_question(
+            fecha_iso or None, hora_inicio or None, user_text
+        )
+
+    titulo = str(
+        args.get("titulo")
+        or args.get("title")
+        or args.get("descripcion")
+        or "Visita / trabajo Oficio Pro"
+    ).strip()[:80]
+
+    direccion = str(
+        args.get("direccion") or args.get("lugar") or args.get("client_address") or ""
+    ).strip()
+
+    cliente = str(args.get("cliente") or args.get("client_name") or "").strip()
+    notas = str(args.get("notas") or args.get("descripcion") or user_text or "").strip()
+
+    if inferred_dur is not None:
+        duracion = inferred_dur
+    else:
+        try:
+            duracion = float(args.get("duracion_horas", 1.0))
+            if duracion <= 0 or duracion > 24:
+                duracion = 1.0
+        except (TypeError, ValueError):
+            duracion = 1.0
+
+    return {
+        "titulo": titulo,
+        "fecha_iso": fecha_iso,
+        "hora_inicio": hora_inicio,
+        "duracion_horas": duracion,
+        "direccion": direccion,
+        "cliente": cliente,
+        "notas": notas,
+    }, None
+
+
+async def _get_sender_lock(sender_phone: str) -> asyncio.Lock:
+    key = _history_key(sender_phone)
+    async with _sender_locks_guard:
+        lock = _sender_locks.get(key)
+        if lock is None:
+            lock = asyncio.Lock()
+            _sender_locks[key] = lock
+        return lock
+
+
+async def _is_duplicate_message(message_id: str) -> bool:
+    if not message_id:
+        return False
+    now = time.monotonic()
+    async with _seen_lock:
+        expired = [k for k, ts in _seen_messages.items() if now - ts > DEDUP_TTL_SECONDS]
+        for k in expired:
+            _seen_messages.pop(k, None)
+        if message_id in _seen_messages:
+            return True
+        _seen_messages[message_id] = now
+        return False
+
+
+def _verify_meta_signature(raw_body: bytes, signature_header: str | None) -> bool:
+    if not WHATSAPP_APP_SECRET:
+        return True
+    if not signature_header or not signature_header.startswith("sha256="):
+        return False
+    expected = hmac.new(
+        WHATSAPP_APP_SECRET.encode("utf-8"),
+        raw_body,
+        hashlib.sha256,
+    ).hexdigest()
+    provided = signature_header.split("=", 1)[1].strip()
+    return hmac.compare_digest(expected, provided)
+
+
+def _is_phone_allowed(phone: str) -> bool:
+    if not ALLOWED_PHONE_NUMBERS:
+        return True
+    digits = _normalize_digits(phone)
+    if digits in ALLOWED_PHONE_NUMBERS:
+        return True
+    if digits.startswith("54911") and len(digits) == 13:
+        return ("541115" + digits[5:]) in ALLOWED_PHONE_NUMBERS
+    if digits.startswith("541115") and len(digits) == 14:
+        return ("54911" + digits[6:]) in ALLOWED_PHONE_NUMBERS
+    return False
+
+
+def _format_whatsapp_recipient(phone: str) -> str:
+    digits = _normalize_digits(phone)
+    if digits.startswith("54911") and len(digits) == 13:
+        return "541115" + digits[5:]
+    return digits
+
+
+def _candidate_whatsapp_recipients(phone: str) -> list[str]:
+    clean = _normalize_digits(phone)
+    candidates = [clean] if clean else []
+    if clean.startswith("541115") and len(clean) == 14:
+        alt_9 = "54911" + clean[6:]
+        if alt_9 not in candidates:
+            candidates.append(alt_9)
+    elif clean.startswith("54911") and len(clean) == 13:
+        alt_15 = "541115" + clean[5:]
+        if alt_15 not in candidates:
+            candidates.append(alt_15)
+    return candidates
+
+
+def _sanitize_json_schema(schema: Any) -> Any:
+    if isinstance(schema, list):
+        return [_sanitize_json_schema(item) for item in schema]
+    if not isinstance(schema, dict):
+        return schema
+    drop_keys = {
+        "$schema",
+        "$id",
+        "$defs",
+        "definitions",
+        "additionalProperties",
+        "examples",
+    }
+    cleaned: dict[str, Any] = {}
+    for k, v in schema.items():
+        if k in drop_keys:
+            continue
+        cleaned[k] = _sanitize_json_schema(v)
+    return cleaned
+
+
+def _mcp_tool_to_interaction_declaration(tool: Any) -> dict[str, Any]:
+    schema = getattr(tool, "inputSchema", None) or {"type": "object", "properties": {}}
+    clean_schema = _sanitize_json_schema(json.loads(json.dumps(schema)))
+    if not isinstance(clean_schema, dict):
+        clean_schema = {"type": "object", "properties": {}}
+    clean_schema.setdefault("type", "object")
+    return {
+        "type": "function",
+        "name": tool.name,
+        "description": getattr(tool, "description", "") or f"Ejecuta la tool MCP {tool.name}",
+        "parameters": clean_schema,
+    }
+
+
+def _clean_whatsapp_text(text: str) -> str:
+    cleaned = re.sub(r"\*([^*]+?)\*:", r"\1:", text or "")
+    cleaned = cleaned.replace("**", "*")
+    return cleaned.strip()
+
+
+def _get_interaction_items(interaction: Any) -> list[Any]:
+    outputs = getattr(interaction, "outputs", None) or []
+    if outputs:
+        return list(outputs)
+    steps = getattr(interaction, "steps", None) or []
+    filtered: list[Any] = []
+    for step in steps:
+        step_type = step.get("type") if isinstance(step, dict) else getattr(step, "type", None)
+        if step_type in ("function_call", "tool_call", "text", "output_text"):
+            filtered.append(step)
+    return filtered
+
+
+def _extract_text_from_outputs(outputs: list[Any]) -> str:
+    parts: list[str] = []
+    for item in outputs or []:
+        is_dict = isinstance(item, dict)
+        item_type = item.get("type") if is_dict else getattr(item, "type", None)
+        if item_type in ("text", "output_text"):
+            txt = item.get("text") if is_dict else getattr(item, "text", None)
+            if txt:
+                parts.append(str(txt).strip())
+            continue
+        content = item.get("content") if is_dict else getattr(item, "content", None)
+        if isinstance(content, list):
+            for block in content:
+                b_dict = isinstance(block, dict)
+                b_type = block.get("type") if b_dict else getattr(block, "type", None)
+                if b_type in ("text", "output_text"):
+                    txt = block.get("text") if b_dict else getattr(block, "text", None)
+                    if txt:
+                        parts.append(str(txt).strip())
+    return _clean_whatsapp_text("\n".join(p for p in parts if p))
+
+
+def _extract_function_calls(outputs: list[Any]) -> list[dict[str, Any]]:
+    calls: list[dict[str, Any]] = []
+    for item in outputs or []:
+        is_dict = isinstance(item, dict)
+        item_type = item.get("type") if is_dict else getattr(item, "type", None)
+        if item_type in ("function_call", "tool_call"):
+            call_id = item.get("id") if is_dict else getattr(item, "id", None)
+            name = item.get("name") if is_dict else getattr(item, "name", None)
+            args = item.get("arguments") if is_dict else getattr(item, "arguments", {})
+            if isinstance(args, str):
+                try:
+                    args = json.loads(args) if args.strip() else {}
+                except json.JSONDecodeError:
+                    args = {"_raw_arguments": args}
+            calls.append(
+                {
+                    "id": call_id or f"call_{uuid.uuid4().hex[:8]}",
+                    "name": name,
+                    "arguments": args if isinstance(args, dict) else {},
+                }
+            )
+    return calls
+
+
+def _parse_tool_result_payload(raw_result: Any) -> dict[str, Any] | None:
+    if isinstance(raw_result, dict):
+        return raw_result
+    text = str(raw_result or "").strip()
+    if not text:
+        return None
+    try:
+        parsed = json.loads(text)
+        return parsed if isinstance(parsed, dict) else None
+    except Exception:
+        pass
+    match = re.search(r"\{.*\}", text, re.DOTALL)
+    if match:
+        try:
+            parsed = json.loads(match.group(0))
+            return parsed if isinstance(parsed, dict) else None
+        except Exception:
+            return None
+    return None
+
+
+def _extract_budget_obj(payload: dict[str, Any]) -> dict[str, Any] | None:
+    obj = payload.get("budget") or payload.get("data") or payload
+    if isinstance(obj, dict) and (obj.get("id") or obj.get("budget_number")):
+        return obj
+    return None
+
+
+def _build_budgets_summary(budgets: list[dict[str, Any]]) -> str:
+    lines: list[str] = []
+    for b in budgets:
+        obj = _extract_budget_obj(b) or b
+        number = obj.get("budget_number") or obj.get("id") or "s/n"
+        client = obj.get("client_name") or obj.get("cliente") or "Cliente"
+        zone = obj.get("zone") or obj.get("zona") or obj.get("client_zone") or ""
+        total = obj.get("total") or obj.get("monto")
+        due = obj.get("valid_until") or obj.get("vencimiento") or ""
+        line = f"Presupuesto #{number} para {client}"
+        if zone:
+            line += f" ({zone})"
+        if total is not None:
+            line += f" — Total: ${total}"
+        if due:
+            line += f" — Vence: {due}"
+        lines.append(line)
+    return "\n".join(lines).strip()
+
+
+def _build_events_summary(events: list[dict[str, Any]]) -> str:
+    lines: list[str] = []
+    for ev in events:
+        titulo = ev.get("titulo") or "Trabajo"
+        cliente = ev.get("cliente") or ""
+        inicio = ev.get("inicio") or ""
+        direccion = ev.get("direccion") or ""
+        line = f"Turno agendado: {titulo}"
+        if cliente and cliente.lower() not in titulo.lower():
+            line += f" ({cliente})"
+        if inicio:
+            line += f" — {inicio}"
+        if direccion:
+            line += f" — {direccion}"
+        lines.append(line)
+    return "\n".join(lines).strip()
+
+
+async def _send_whatsapp_text_direct(recipient: str, message: str) -> str:
+    if not WHATSAPP_TOKEN or not WHATSAPP_PHONE_NUMBER_ID:
+        msg = "ERROR: Faltan WHATSAPP_TOKEN o WHATSAPP_PHONE_NUMBER_ID."
+        logger.error(msg)
+        return msg
+
+    candidates = _candidate_whatsapp_recipients(recipient)
+    if not candidates or len(candidates[0]) < 8:
+        msg = f"ERROR: Número inválido: {recipient}"
+        logger.error(msg)
+        return msg
+
+    url = (
+        f"https://graph.facebook.com/{WHATSAPP_API_VERSION}/"
+        f"{WHATSAPP_PHONE_NUMBER_ID}/messages"
+    )
+    headers = {
+        "Authorization": f"Bearer {WHATSAPP_TOKEN}",
+        "Content-Type": "application/json",
+    }
+    body_text = (message or "").strip()
+    timeout = httpx.Timeout(connect=15.0, read=60.0, write=20.0, pool=15.0)
+
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            last_error = ""
+            for idx, clean_to in enumerate(candidates):
+                payload = {
+                    "messaging_product": "whatsapp",
+                    "recipient_type": "individual",
+                    "to": clean_to,
+                    "type": "text",
+                    "text": {"preview_url": False, "body": body_text},
+                }
+                resp = await client.post(url, json=payload, headers=headers)
+                if resp.status_code in (200, 201):
+                    data = resp.json()
+                    messages = data.get("messages") or []
+                    wamid = messages[0].get("id") if messages else "desconocido"
+                    logger.info("WhatsApp enviado a %s (wamid=%s)", clean_to, wamid)
+                    return f"OK: Mensaje enviado a {clean_to} (wamid={wamid})"
+
+                last_error = f"HTTP {resp.status_code}: {resp.text[:500]}"
+                logger.warning(
+                    "Fallo enviando WhatsApp a %s (intento %d/%d): %s",
+                    clean_to,
+                    idx + 1,
+                    len(candidates),
+                    last_error,
+                )
+                if "131030" not in resp.text:
+                    break
+
+            err_msg = f"ERROR {last_error} enviando WhatsApp a {recipient}"
+            logger.error(err_msg)
+            return err_msg
+    except Exception as exc:
+        logger.exception("Excepción enviando WhatsApp a %s", recipient)
+        return f"ERROR excepción enviando WhatsApp a {recipient}: {exc}"
+
+
+async def _send_whatsapp_error_notice(sender_phone: str, message: str) -> None:
+    recipient = _format_whatsapp_recipient(sender_phone)
+    await _send_whatsapp_text_direct(recipient, message)
+
+
+async def _call_interactions_with_retry(
+    *,
+    model: str,
+    input_payload: Any,
+    system_instruction: str,
+    tools: list[dict[str, Any]] | None,
+    previous_interaction_id: str | None = None,
+    attempts: int = 2,
+) -> Any:
+    assert genai_client is not None
+    last_exc: Exception | None = None
+    for attempt in range(1, attempts + 1):
+        try:
+            kwargs: dict[str, Any] = {
+                "model": model,
+                "input": input_payload,
+                "system_instruction": system_instruction,
+                "tools": tools if tools else None,
+            }
+            if previous_interaction_id:
+                kwargs["previous_interaction_id"] = previous_interaction_id
+            return await asyncio.to_thread(genai_client.interactions.create, **kwargs)
+        except Exception as exc:
+            last_exc = exc
+            logger.warning(
+                "Error/timeout en interactions.create (modelo=%s, intento %d/%d): %s",
+                model,
+                attempt,
+                attempts,
+                exc,
+            )
+            if attempt < attempts:
+                await asyncio.sleep(1.5 * attempt)
+    assert last_exc is not None
+    raise last_exc
+
+
+async def _transcribe_whatsapp_audio(media_id: str, mime_type: str = "audio/ogg") -> str:
+    if genai_client is None:
+        raise RuntimeError("Falta GEMINI_API_KEY para transcribir el audio.")
+    if not WHATSAPP_TOKEN:
+        raise RuntimeError("Falta WHATSAPP_TOKEN para descargar el audio de WhatsApp.")
+
+    meta_headers = {"Authorization": f"Bearer {WHATSAPP_TOKEN}"}
+    clean_mime = (mime_type or "audio/ogg").split(";")[0].strip()
+    timeout = httpx.Timeout(connect=15.0, read=60.0, write=20.0, pool=15.0)
+    audio_bytes = b""
+    last_exc: Exception | None = None
+
+    for attempt in range(1, 4):
+        try:
+            async with httpx.AsyncClient(timeout=timeout) as client:
+                meta_resp = await client.get(
+                    f"https://graph.facebook.com/{WHATSAPP_API_VERSION}/{media_id}",
+                    headers=meta_headers,
+                )
+                meta_resp.raise_for_status()
+                media_url = (meta_resp.json() or {}).get("url")
+                if not media_url:
+                    raise RuntimeError("Meta Media API no devolvió URL de descarga para el audio.")
+                audio_resp = await client.get(media_url, headers=meta_headers)
+                audio_resp.raise_for_status()
+                audio_bytes = audio_resp.content
+            last_exc = None
+            break
+        except httpx.RequestError as exc:
+            last_exc = exc
+            logger.warning(
+                "Fallo de red descargando audio %s (intento %d/3): %s",
+                media_id,
+                attempt,
+                exc,
+            )
+            if attempt < 3:
+                await asyncio.sleep(1.5 * attempt)
+
+    if last_exc is not None:
+        raise RuntimeError(f"Error de red con Meta Media API: {last_exc}") from last_exc
+    if not audio_bytes:
+        raise RuntimeError("El audio descargado de WhatsApp está vacío.")
+
+    response = await asyncio.to_thread(
+        genai_client.models.generate_content,
+        model=AUDIO_TRANSCRIBE_MODEL,
+        contents=[
+            types.Part.from_bytes(data=audio_bytes, mime_type=clean_mime),
+            (
+                "Transcribí exactamente este audio en español rioplatense. "
+                "Devolvé solo la transcripción limpia, sin comentarios ni markdown."
+            ),
+        ],
+    )
+    transcript = (getattr(response, "text", None) or "").strip()
+    if not transcript:
+        raise RuntimeError("Gemini no devolvió transcripción para el audio.")
+    return transcript
+
+
+async def _execute_mcp_tool_with_tracking(
+    session: ClientSession,
+    tool_name: str,
+    tool_args: dict[str, Any],
+    created_budgets_map: dict[str, dict[str, Any]],
+    created_events: list[dict[str, Any]],
+    tool_errors: list[str],
+    clarification_messages: list[str],
+    sent_whatsapp_manually: list[bool],
+    user_text: str = "",
+    context_text: str = "",
+    source_tag: str = "mcp",
+) -> dict[str, Any]:
+    if tool_name == "agendar_trabajo":
+        final_args, question = _normalize_agendar_args(
+            tool_args, user_text=user_text, context_text=context_text
+        )
+        if question or not final_args:
+            clarification_messages.append(
+                question or "Indicame fecha y hora para agendar el trabajo."
+            )
+            return {"ok": False, "needs_clarification": True, "question": question}
+    else:
+        final_args = dict(tool_args or {})
+
+    logger.info("[%s] Ejecutando tool '%s' args=%s", source_tag, tool_name, final_args)
+
+    try:
+        mcp_res = await session.call_tool(tool_name, final_args)
+        content_items = getattr(mcp_res, "content", None) or []
+        result_str = (
+            "\n".join(getattr(c, "text", str(c)) for c in content_items).strip()
+            or "{}"
+        )
+        is_error = bool(getattr(mcp_res, "isError", False))
+        parsed = _parse_tool_result_payload(result_str)
+        payload_ok = (not is_error) and (
+            parsed is None or parsed.get("ok") is not False
+        )
+        payload: dict[str, Any] = {"ok": payload_ok, "result": result_str}
+    except Exception as exc:
+        logger.exception("Error ejecutando tool '%s' (%s)", tool_name, source_tag)
+        payload = {"ok": False, "error": str(exc)}
+        parsed = None
+
+    logger.info("Resultado tool MCP '%s' (%s): %s", tool_name, source_tag, payload)
+
+    if not payload.get("ok"):
+        err_detail = (
+            (parsed or {}).get("error")
+            or payload.get("error")
+            or payload.get("result")
+            or "Error desconocido"
+        )
+        tool_errors.append(f"{tool_name}: {err_detail}")
+        return payload
+
+    if tool_name == "crear_presupuesto" and parsed:
+        obj = _extract_budget_obj(parsed)
+        if obj:
+            key = str(obj.get("id") or obj.get("budget_number"))
+            created_budgets_map[key] = parsed
+
+    if tool_name == "agendar_trabajo" and parsed and parsed.get("ok") is not False:
+        created_events.append(parsed)
+
+    if tool_name == "enviar_presupuesto_pdf_whatsapp":
+        sent_whatsapp_manually[0] = True
+
+    return payload
+
+
+async def _run_generate_content_fallback(
+    session: ClientSession,
+    mcp_tools: list[Any],
+    sender_phone: str,
+    user_text: str,
+    context_text: str,
+    runtime_instruction: str,
+    created_budgets_map: dict[str, dict[str, Any]],
+    created_events: list[dict[str, Any]],
+    tool_errors: list[str],
+    clarification_messages: list[str],
+    sent_whatsapp_manually: list[bool],
+) -> str:
+    assert genai_client is not None
+
+    func_declarations = []
+    for t in mcp_tools:
+        if t.name == "enviar_whatsapp":
+            continue
+        schema = _sanitize_json_schema(
+            json.loads(
+                json.dumps(
+                    getattr(t, "inputSchema", None)
+                    or {"type": "object", "properties": {}}
+                )
+            )
+        )
+        func_declarations.append(
+            types.FunctionDeclaration(
+                name=t.name,
+                description=getattr(t, "description", "") or f"Tool {t.name}",
+                parameters_json_schema=schema,
+            )
+        )
+
+    config = types.GenerateContentConfig(
+        system_instruction=runtime_instruction,
+        tools=[types.Tool(function_declarations=func_declarations)]
+        if func_declarations
+        else None,
+        temperature=0.2,
+    )
+
+    prompt_parts = [f"Teléfono remitente WhatsApp: {sender_phone}"]
+    if context_text:
+        prompt_parts.append(f"Conversación reciente:\n{context_text}")
+    prompt_parts.append(f"Mensaje actual del usuario: {user_text}")
+
+    contents: list[Any] = [
+        types.Content(
+            role="user",
+            parts=[types.Part.from_text(text="\n\n".join(prompt_parts))],
+        )
+    ]
+
+    final_text = ""
+    fallback_models = [m for m in [GEMINI_FALLBACK_MODEL, GEMINI_MODEL] if m]
+    active_fallback = fallback_models[0] if fallback_models else "gemini-2.5-flash"
+
+    for _ in range(MAX_TOOL_ROUNDS):
+        resp = None
+        last_err: Exception | None = None
+        for model_candidate in dict.fromkeys(fallback_models):
+            for attempt in range(1, 3):
+                try:
+                    resp = await asyncio.to_thread(
+                        genai_client.models.generate_content,
+                        model=model_candidate,
+                        contents=contents,
+                        config=config,
+                    )
+                    active_fallback = model_candidate
+                    last_err = None
+                    break
+                except Exception as exc:
+                    last_err = exc
+                    msg = str(exc)
+                    is_transient = any(
+                        tok in msg for tok in ("503", "429", "504", "UNAVAILABLE", "DEADLINE")
+                    )
+                    logger.warning(
+                        "generate_content falló (modelo=%s, intento %d/2): %s",
+                        model_candidate,
+                        attempt,
+                        exc,
+                    )
+                    if is_transient and attempt < 2:
+                        await asyncio.sleep(1.5 * attempt)
+                    else:
+                        break
+            if resp is not None:
+                break
+
+        if resp is None:
+            if last_err is not None:
+                raise last_err
+            break
+
+        logger.info("Fallback generate_content respondió con modelo=%s", active_fallback)
+        candidates = getattr(resp, "candidates", None) or []
+        if not candidates:
+            break
+        content = getattr(candidates[0], "content", None)
+        if not content:
+            break
+
+        contents.append(content)
+        parts = getattr(content, "parts", None) or []
+        fn_calls = [
+            getattr(p, "function_call", None)
+            for p in parts
+            if getattr(p, "function_call", None)
+        ]
+
+        if not fn_calls:
+            final_text = _clean_whatsapp_text(getattr(resp, "text", None) or "")
+            break
+
+        response_parts: list[types.Part] = []
+        for fc in fn_calls:
+            tool_name = getattr(fc, "name", "")
+            tool_args = dict(getattr(fc, "args", None) or {})
+            payload = await _execute_mcp_tool_with_tracking(
+                session=session,
+                tool_name=tool_name,
+                tool_args=tool_args,
+                created_budgets_map=created_budgets_map,
+                created_events=created_events,
+                tool_errors=tool_errors,
+                clarification_messages=clarification_messages,
+                sent_whatsapp_manually=sent_whatsapp_manually,
+                user_text=user_text,
+                context_text=context_text,
+                source_tag="fallback generate_content",
+            )
+            response_parts.append(
+                types.Part.from_function_response(name=tool_name, response=payload)
+            )
+
+        contents.append(types.Content(role="user", parts=response_parts))
+
+    return final_text
+
+
+async def _run_agent_with_mcp(sender_phone: str, user_text: str) -> str:
+    if genai_client is None:
+        raise RuntimeError("GEMINI_API_KEY no está configurada.")
+
+    context_text = await _get_conversation_context(sender_phone)
+    profile = _resolve_user_profile(sender_phone)
+
+    child_env = {**os.environ}
+    child_env["OFICIO_PRO_USER_KEY"] = str(profile.get("user_key") or "")
+    child_env["OFICIO_PRO_DISPLAY_NAME"] = str(profile.get("display_name") or "")
+    child_env["OFICIO_PRO_BUDGET_PREFIX"] = str(profile.get("budget_prefix") or "P")
+    child_env["OFICIO_PRO_CALENDAR_ENABLED"] = (
+        "true" if profile.get("calendar_enabled", True) else "false"
+    )
+    calendar_id = str(profile.get("calendar_id") or "").strip()
+    if calendar_id:
+        child_env["OFICIO_PRO_CALENDAR_ID"] = calendar_id
+    else:
+        child_env.pop("OFICIO_PRO_CALENDAR_ID", None)
+
+    oficio_token = str(
+        profile.get("oficio_api_token") or profile.get("oficio_token") or ""
+    ).strip()
+    oficio_email = str(profile.get("oficio_email") or "").strip()
+
+    child_env.pop("OFICIO_PRO_PASSWORD", None)
+    if oficio_token:
+        child_env["OFICIO_PRO_API_TOKEN"] = oficio_token
+        child_env.pop("OFICIO_PRO_EMAIL", None)
+    else:
+        child_env.pop("OFICIO_PRO_API_TOKEN", None)
+        if oficio_email:
+            child_env["OFICIO_PRO_EMAIL"] = oficio_email
+
+    server_params = StdioServerParameters(
+        command=PYTHON_EXECUTABLE,
+        args=[MCP_SERVER_SCRIPT],
+        env=child_env,
+    )
+
+    created_budgets_map: dict[str, dict[str, Any]] = {}
+    created_events: list[dict[str, Any]] = []
+    tool_errors: list[str] = []
+    clarification_messages: list[str] = []
+    sent_whatsapp_manually = [False]
+    base_instruction = _build_runtime_system_instruction()
+    profile_note = (
+        f"\nPerfil activo del remitente: {profile.get('display_name') or 'Oficio Pro'} "
+        f"(prefijo presupuestos: {profile.get('budget_prefix') or 'P'}, "
+        f"calendario vinculado: {'sí' if profile.get('calendar_enabled', True) and calendar_id else 'no'})."
+    )
+    runtime_instruction = base_instruction + profile_note
+
+    async with stdio_client(server_params) as (read_stream, write_stream):
+        async with ClientSession(read_stream, write_stream) as session:
+            await session.initialize()
+            tools_resp = await session.list_tools()
+            mcp_tools = getattr(tools_resp, "tools", []) or []
+
+            declarations = [
+                _mcp_tool_to_interaction_declaration(t)
+                for t in mcp_tools
+                if t.name != "enviar_whatsapp"
+            ]
+
+            prompt_parts = [f"Teléfono remitente WhatsApp: {sender_phone}"]
+            if context_text:
+                prompt_parts.append(f"Conversación reciente:\n{context_text}")
+            prompt_parts.append(f"Mensaje actual del usuario: {user_text}")
+            prompt = "\n\n".join(prompt_parts)
+
+            active_model = GEMINI_MODEL
+            interaction = None
+            interactions_failed = False
+
+            try:
+                interaction = await _call_interactions_with_retry(
+                    model=active_model,
+                    input_payload=prompt,
+                    system_instruction=runtime_instruction,
+                    tools=declarations,
+                    attempts=2,
+                )
+            except Exception as exc:
+                logger.warning(
+                    "Interactions falló con modelo=%s (%s); se usará fallback generate_content.",
+                    active_model,
+                    exc,
+                )
+                interactions_failed = True
+
+            if interaction is not None:
+                items = _get_interaction_items(interaction)
+                calls = _extract_function_calls(items)
+                status = getattr(interaction, "status", None)
+
+                if (
+                    not items
+                    and not calls
+                    and status != "requires_action"
+                    and GEMINI_FALLBACK_MODEL
+                    and GEMINI_FALLBACK_MODEL != active_model
+                ):
+                    active_model = GEMINI_FALLBACK_MODEL
+                    try:
+                        interaction = await _call_interactions_with_retry(
+                            model=active_model,
+                            input_payload=prompt,
+                            system_instruction=runtime_instruction,
+                            tools=declarations,
+                            attempts=2,
+                        )
+                    except Exception:
+                        interaction = None
+                        interactions_failed = True
+
+            final_text = ""
+            if interaction is not None and not interactions_failed:
+                rounds = 0
+                while rounds < MAX_TOOL_ROUNDS:
+                    rounds += 1
+                    items = _get_interaction_items(interaction)
+                    fn_calls = _extract_function_calls(items)
+                    if not fn_calls:
+                        break
+
+                    tool_results: list[dict[str, Any]] = []
+                    for call in fn_calls:
+                        tool_name = call["name"]
+                        tool_args = call["arguments"]
+                        payload = await _execute_mcp_tool_with_tracking(
+                            session=session,
+                            tool_name=tool_name,
+                            tool_args=tool_args,
+                            created_budgets_map=created_budgets_map,
+                            created_events=created_events,
+                            tool_errors=tool_errors,
+                            clarification_messages=clarification_messages,
+                            sent_whatsapp_manually=sent_whatsapp_manually,
+                            user_text=user_text,
+                            context_text=context_text,
+                            source_tag="interactions",
+                        )
+                        tool_results.append(
+                            {
+                                "type": "function_result",
+                                "call_id": call["id"],
+                                "name": tool_name,
+                                "result": json.dumps(payload, ensure_ascii=False),
+                            }
+                        )
+
+                    try:
+                        interaction = await _call_interactions_with_retry(
+                            model=active_model,
+                            input_payload=tool_results,
+                            system_instruction=runtime_instruction,
+                            tools=declarations,
+                            previous_interaction_id=interaction.id,
+                            attempts=2,
+                        )
+                    except Exception:
+                        break
+
+                items = _get_interaction_items(interaction)
+                logger.info(
+                    "Items finales de Interactions (%s, status=%s): %s",
+                    active_model,
+                    getattr(interaction, "status", None),
+                    items,
+                )
+                final_text = _extract_text_from_outputs(items)
+
+            created_budgets = list(created_budgets_map.values())
+
+            if (
+                not final_text
+                and not created_budgets
+                and not created_events
+                and not clarification_messages
+            ):
+                try:
+                    final_text = await _run_generate_content_fallback(
+                        session=session,
+                        mcp_tools=mcp_tools,
+                        sender_phone=sender_phone,
+                        user_text=user_text,
+                        context_text=context_text,
+                        runtime_instruction=runtime_instruction,
+                        created_budgets_map=created_budgets_map,
+                        created_events=created_events,
+                        tool_errors=tool_errors,
+                        clarification_messages=clarification_messages,
+                        sent_whatsapp_manually=sent_whatsapp_manually,
+                    )
+                    created_budgets = list(created_budgets_map.values())
+                except Exception as exc:
+                    logger.warning(
+                        "Fallback generate_content falló (%s): %s",
+                        type(exc).__name__,
+                        exc,
+                    )
+                    tool_errors.append(f"fallback: {type(exc).__name__}")
+
+            if not final_text:
+                summary_parts: list[str] = []
+                if created_budgets:
+                    summary_parts.append(_build_budgets_summary(created_budgets))
+                if created_events:
+                    summary_parts.append(_build_events_summary(created_events))
+
+                if summary_parts:
+                    final_text = "Listo:\n" + "\n".join(summary_parts)
+                elif clarification_messages:
+                    final_text = clarification_messages[0]
+                elif tool_errors:
+                    final_text = (
+                        "Google está con demora temporal para responder. "
+                        "Probá repetir el mensaje en unos segundos."
+                    )
+                else:
+                    final_text = (
+                        "No pude armar el presupuesto o turno con los datos recibidos. "
+                        "Indicame cliente, trabajo y monto o fecha y hora."
+                    )
+
+            recipient = _format_whatsapp_recipient(sender_phone)
+            wa_text = await _send_whatsapp_text_direct(recipient, final_text)
+            logger.info(
+                "Confirmación WhatsApp para %s (enviado a %s, modelo=%s): %s",
+                sender_phone,
+                recipient,
+                active_model,
+                wa_text,
+            )
+
+            if (
+                PDF_AUTO_SEND_ENABLED
+                and created_budgets
+                and not sent_whatsapp_manually[0]
+            ):
+                sent_ids: set[str] = set()
+                for budget in created_budgets:
+                    obj = _extract_budget_obj(budget)
+                    if not obj:
+                        continue
+                    budget_id = str(obj.get("id") or "").strip()
+                    if not budget_id or budget_id in sent_ids:
+                        continue
+                    sent_ids.add(budget_id)
+                    budget_number = str(obj.get("budget_number") or "").strip()
+                    pdf_res = await session.call_tool(
+                        "enviar_presupuesto_pdf_whatsapp",
+                        {
+                            "budget_id": budget_id,
+                            "numero": recipient,
+                            "budget_number": budget_number,
+                            "caption": PDF_AUTO_SEND_CAPTION,
+                        },
+                    )
+                    pdf_text = "\n".join(
+                        getattr(c, "text", str(c))
+                        for c in (getattr(pdf_res, "content", None) or [])
+                    ).strip()
+                    logger.info(
+                        "Envío PDF WhatsApp presupuesto %s: %s",
+                        budget_id,
+                        pdf_text,
+                    )
+
+            await _append_conversation_turn(sender_phone, "user", user_text)
+            await _append_conversation_turn(sender_phone, "assistant", final_text)
+            return final_text
+
+
+async def process_whatsapp_message(
+    sender_phone: str,
+    text_body: str,
+    message_id: str,
+    audio_media: dict[str, str] | None = None,
+) -> None:
+    if not _is_phone_allowed(sender_phone):
+        logger.warning("Remitente %s fuera de ALLOWED_PHONE_NUMBERS; ignorado.", sender_phone)
+        return
+
+    sender_lock = await _get_sender_lock(sender_phone)
+    async with sender_lock:
+        effective_text = (text_body or "").strip()
+
+        if audio_media and audio_media.get("id"):
+            try:
+                transcript = await _transcribe_whatsapp_audio(
+                    media_id=audio_media["id"],
+                    mime_type=audio_media.get("mime_type") or "audio/ogg",
+                )
+                logger.info("Audio %s transcripto: %s", audio_media["id"], transcript)
+                effective_text = transcript
+            except Exception:
+                logger.exception("Error transcribiendo audio %s de %s", audio_media["id"], sender_phone)
+                await _send_whatsapp_error_notice(
+                    sender_phone,
+                    "No pude transcribir el audio en este momento. Probá mandarlo de nuevo o por texto.",
+                )
+                return
+
+        if not effective_text:
+            return
+
+        try:
+            await _run_agent_with_mcp(sender_phone=sender_phone, user_text=effective_text)
+        except Exception:
+            logger.exception("Error procesando mensaje %s de %s", message_id, sender_phone)
+            await _send_whatsapp_error_notice(
+                sender_phone,
+                "Hubo una demora o error procesando tu pedido. Probá mandarlo de nuevo en unos segundos.",
+            )
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    logger.info(
+        "OficioPro WhatsApp MCP webhook iniciado (modelo=%s, timeout_ms=%d)",
+        GEMINI_MODEL,
+        GEMINI_TIMEOUT_MS,
+    )
+    yield
+    logger.info("OficioPro WhatsApp MCP webhook detenido")
+
+
+app = FastAPI(title="OficioPro WhatsApp MCP Bridge", lifespan=lifespan)
+
+
+@app.get("/health")
+async def health() -> dict[str, Any]:
+    return {
+        "ok": True,
+        "model": GEMINI_MODEL,
+        "fallback_model": GEMINI_FALLBACK_MODEL,
+        "audio_model": AUDIO_TRANSCRIBE_MODEL,
+        "timeout_ms": GEMINI_TIMEOUT_MS,
+        "pdf_auto_send": PDF_AUTO_SEND_ENABLED,
+    }
+
+
+@app.get("/webhook")
+async def verify_webhook(
+    hub_mode: str | None = Query(default=None, alias="hub.mode"),
+    hub_verify_token: str | None = Query(default=None, alias="hub.verify_token"),
+    hub_challenge: str | None = Query(default=None, alias="hub.challenge"),
+):
+    if hub_mode == "subscribe" and hub_verify_token == WHATSAPP_VERIFY_TOKEN:
+        return PlainTextResponse(content=hub_challenge or "", status_code=200)
+    raise HTTPException(status_code=403, detail="Verification failed")
+
+
+@app.post("/webhook")
+async def receive_webhook(request: Request, background_tasks: BackgroundTasks):
+    raw_body = await request.body()
+    signature = request.headers.get("X-Hub-Signature-256")
+    if not _verify_meta_signature(raw_body, signature):
+        raise HTTPException(status_code=401, detail="Invalid signature")
+
+    try:
+        payload = json.loads(raw_body.decode("utf-8"))
+    except Exception:
+        return JSONResponse(status_code=400, content={"error": "Invalid JSON"})
+
+    for entry in payload.get("entry") or []:
+        for change in entry.get("changes") or []:
+            value = change.get("value") or {}
+            for msg in value.get("messages") or []:
+                msg_id = str(msg.get("id") or "").strip()
+                if await _is_duplicate_message(msg_id):
+                    continue
+
+                sender = str(msg.get("from") or "").strip()
+                msg_type = str(msg.get("type") or "").strip()
+
+                text_body = ""
+                audio_payload: dict[str, str] | None = None
+
+                if msg_type == "text":
+                    text_body = str((msg.get("text") or {}).get("body") or "").strip()
+                    if not text_body:
+                        continue
+                elif msg_type == "audio":
+                    audio_obj = msg.get("audio") or {}
+                    media_id = str(audio_obj.get("id") or "").strip()
+                    if not media_id:
+                        continue
+                    audio_payload = {
+                        "id": media_id,
+                        "mime_type": str(audio_obj.get("mime_type") or "audio/ogg").strip(),
+                    }
+                else:
+                    logger.info("Tipo de mensaje '%s' ignorado (%s)", msg_type, msg_id)
+                    continue
+
+                logger.info("Encolando mensaje %s (%s) de %s", msg_id, msg_type, sender)
+                background_tasks.add_task(
+                    process_whatsapp_message,
+                    sender,
+                    text_body,
+                    msg_id,
+                    audio_payload,
+                )
+
+    return JSONResponse(status_code=200, content={"status": "ok"})

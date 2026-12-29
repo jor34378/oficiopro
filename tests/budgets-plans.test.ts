@@ -178,6 +178,47 @@ describe('2. Presupuestos y Límites de Planes', () => {
       expect(result.subtotal).toBe(12000);
       expect(result.total).toBe(12000);
     });
+
+    it('debe calcular descuento porcentual (30% sobre $100.000 = $30.000 -> total $70.000)', () => {
+      const result = calculateBudgetFinancials({
+        items: [{ quantity: 1, unit_price: 100000 }],
+        discount_amount: 0,
+        discount_percent: 30,
+        incluir_iva: false,
+      });
+
+      expect(result.labor_subtotal).toBe(100000);
+      expect(result.discount).toBe(30000);
+      expect(result.labor_net).toBe(70000);
+      expect(result.subtotal).toBe(70000);
+      expect(result.total).toBe(70000);
+    });
+
+    it('debe restar descuento porcentual antes de IVA (30% sobre $100.000 + 21% IVA = $84.700)', () => {
+      const result = calculateBudgetFinancials({
+        items: [{ quantity: 1, unit_price: 100000 }],
+        discount_percent: 30,
+        incluir_iva: true,
+      });
+
+      expect(result.discount).toBe(30000);
+      expect(result.subtotal).toBe(70000);
+      expect(result.iva_amount).toBe(14700);
+      expect(result.total).toBe(84700);
+    });
+
+    it('debe priorizar discount_amount fijo ($30.000 sobre $100.000 -> total $70.000)', () => {
+      const result = calculateBudgetFinancials({
+        items: [{ quantity: 1, unit_price: 100000 }],
+        discount_amount: 30000,
+        discount_percent: 0,
+        incluir_iva: false,
+      });
+
+      expect(result.discount).toBe(30000);
+      expect(result.subtotal).toBe(70000);
+      expect(result.total).toBe(70000);
+    });
   });
 
   describe('Límites del Plan Gratis en Presupuestos', () => {

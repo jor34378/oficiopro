@@ -105,6 +105,7 @@ export interface Budget {
   budget_number: string;
   status: BudgetStatus;
   client_name: string;
+  client_cuit_dni?: string;
   client_phone: string;
   client_zone: string;
   client_address: string;
@@ -155,6 +156,7 @@ export const budgetFormSchema = z.object({
   title: z.string().trim().min(1, 'Ingresá un título general del trabajo'),
   status: z.enum(['borrador', 'enviado', 'aprobado', 'rechazado']),
   client_name: z.string().trim().min(1, 'El nombre del cliente es obligatorio'),
+  client_cuit_dni: z.string().max(40),
   client_phone: z.string(),
   client_zone: z.string(),
   client_address: z.string(),

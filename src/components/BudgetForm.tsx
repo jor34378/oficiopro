@@ -52,6 +52,7 @@ export function BudgetForm({
         title: initialBudget.title,
         status: initialBudget.status,
         client_name: initialBudget.client_name,
+        client_cuit_dni: initialBudget.client_cuit_dni || '',
         client_phone: initialBudget.client_phone,
         client_zone: initialBudget.client_zone,
         client_address: initialBudget.client_address,
@@ -99,6 +100,7 @@ export function BudgetForm({
       title: '',
       status: 'borrador',
       client_name: '',
+      client_cuit_dni: '',
       client_phone: '',
       client_zone: '',
       client_address: '',
@@ -270,6 +272,18 @@ export function BudgetForm({
                 {errors.client_name && (
                   <p className="mt-1 text-xs text-rose-600">{errors.client_name.message}</p>
                 )}
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-slate-700">
+                  DNI / CUIT del cliente (opcional)
+                </label>
+                <input
+                  type="text"
+                  {...register('client_cuit_dni')}
+                  placeholder="Ej: 20-30123456-7 o 30.123.456"
+                  className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
+                />
               </div>
 
               <div>
