@@ -61,6 +61,7 @@ export interface CaseStudyItem {
   location: string;
   websiteLabel?: string;
   websiteHref?: string;
+  mapsProfileHref?: string;
   mapsRating?: string;
   mapsReviewsCount?: number;
   screenshotUrl?: string;
@@ -79,6 +80,7 @@ export const CASE_STUDIES: CaseStudyItem[] = [
     location: 'San Martín, GBA',
     websiteLabel: 'servicioselectricosivan.com.ar',
     websiteHref: 'https://servicioselectricosivan.com.ar',
+    mapsProfileHref: 'https://share.google/0eHDPLv5rWPMha8Bg',
     mapsRating: '5.0',
     mapsReviewsCount: 8,
     screenshotUrl: '', // Placeholder: pegá aquí una captura autorizada (ej: '/casos/ivan-maps.png') si querés mostrar imagen real
@@ -375,7 +377,7 @@ export function LandingPage({ onGoToAuth, onOpenLegal }: LandingPageProps) {
         )}
       </header>
 
-      <main id="inicio" className="scroll-mt-20">
+      <main id="inicio">
         {/* ================= 1. HERO ================= */}
         <section className="bg-gradient-to-b from-slate-50 to-white pb-16 pt-10 sm:pb-20 sm:pt-14 lg:pb-24 lg:pt-16">
           <div className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
@@ -582,7 +584,7 @@ export function LandingPage({ onGoToAuth, onOpenLegal }: LandingPageProps) {
         {/* ================= 2. BENEFICIOS ================= */}
         <section
           id="beneficios"
-          className="scroll-mt-20 border-t border-slate-200 bg-slate-50 py-16 sm:py-20 lg:py-24"
+          className="border-t border-slate-200 bg-slate-50 pt-20 pb-16 sm:py-20 lg:py-24"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
@@ -670,7 +672,7 @@ export function LandingPage({ onGoToAuth, onOpenLegal }: LandingPageProps) {
         {/* ================= 3. PACK DESPEGUE ================= */}
         <section
           id="pack-despegue"
-          className="scroll-mt-20 border-t border-slate-200 bg-white py-16 sm:py-20 lg:py-24"
+          className="border-t border-slate-200 bg-white pt-20 pb-16 sm:py-20 lg:py-24"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
@@ -802,7 +804,7 @@ export function LandingPage({ onGoToAuth, onOpenLegal }: LandingPageProps) {
         {/* ================= 4. QUÉ INCLUYE TU PÁGINA WEB ================= */}
         <section
           id="pagina-web"
-          className="scroll-mt-20 border-t border-slate-200 bg-slate-50 py-16 sm:py-20 lg:py-24"
+          className="border-t border-slate-200 bg-slate-50 pt-20 pb-16 sm:py-20 lg:py-24"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
@@ -912,7 +914,7 @@ export function LandingPage({ onGoToAuth, onOpenLegal }: LandingPageProps) {
         {/* ================= 5. CASO REAL ================= */}
         <section
           id="caso-real"
-          className="scroll-mt-20 border-t border-slate-200 bg-white py-16 sm:py-20 lg:py-24"
+          className="border-t border-slate-200 bg-white pt-20 pb-16 sm:py-20 lg:py-24"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
@@ -1007,21 +1009,21 @@ export function LandingPage({ onGoToAuth, onOpenLegal }: LandingPageProps) {
                             )}
 
                             <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-                              {displayWebsite && study.websiteHref ? (
+                              {!isRedacted && study.mapsProfileHref ? (
                                 <a
-                                  href={study.websiteHref}
+                                  href={study.mapsProfileHref}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
                                 >
-                                  <Globe className="h-3.5 w-3.5 shrink-0" />
-                                  <span>Sitio web</span>
+                                  <MapPin className="h-3.5 w-3.5 shrink-0" />
+                                  <span>Ver perfil en Google</span>
                                   <ExternalLink className="h-3 w-3 shrink-0" />
                                 </a>
                               ) : (
                                 <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
-                                  <Globe className="h-3.5 w-3.5 shrink-0" />
-                                  <span>Botón a sitio web</span>
+                                  <MapPin className="h-3.5 w-3.5 shrink-0" />
+                                  <span>Ficha en Google Maps</span>
                                 </span>
                               )}
                               <span className="text-[11px] text-slate-500">Consultas directas</span>
@@ -1167,7 +1169,7 @@ export function LandingPage({ onGoToAuth, onOpenLegal }: LandingPageProps) {
         {/* ================= 6. PLANES ================= */}
         <section
           id="planes"
-          className="scroll-mt-20 border-t border-slate-200 bg-slate-50 py-16 sm:py-20 lg:py-24"
+          className="border-t border-slate-200 bg-slate-50 pt-20 pb-16 sm:py-20 lg:py-24"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
@@ -1331,7 +1333,7 @@ export function LandingPage({ onGoToAuth, onOpenLegal }: LandingPageProps) {
         {/* ================= 7. PREGUNTAS FRECUENTES ================= */}
         <section
           id="preguntas"
-          className="scroll-mt-20 border-t border-slate-200 bg-white py-16 sm:py-20 lg:py-24"
+          className="border-t border-slate-200 bg-white pt-20 pb-16 sm:py-20 lg:py-24"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
@@ -1376,7 +1378,7 @@ export function LandingPage({ onGoToAuth, onOpenLegal }: LandingPageProps) {
         {/* ================= 8. ALCANCE Y CONDICIONES DE USO ================= */}
         <section
           id="terminos"
-          className="scroll-mt-20 border-t border-slate-200 bg-slate-50 py-16 sm:py-20 lg:py-24"
+          className="border-t border-slate-200 bg-slate-50 pt-20 pb-16 sm:py-20 lg:py-24"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
