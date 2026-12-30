@@ -615,7 +615,119 @@ export function generateBudgetPdfBuffer(
         }
       }
 
-      // --- Notes & Terms ---
+      // --- Highlighted Payment Terms & Alias/CBU Card ---
+      const paymentTermsText = String(budget.payment_terms || '').trim();
+      const aliasCbuText = String(profile.alias_cbu || '').trim();
+      const showPaymentCard = Boolean(
+        budget.show_payment_terms && (paymentTermsText || aliasCbuText)
+      );
+
+      if (showPaymentCard) {
+        const cardPadX = 12;
+        const cardPadY = 10;
+        const innerW = contentWidth - cardPadX * 2;
+        const kickerText =
+          paymentTermsText && aliasCbuText
+            ? 'CONDICIONES DE PAGO Y DATOS DE COBRO'
+            : aliasCbuText
+              ? 'DATOS DE COBRO / TRANSFERENCIA'
+              : 'CONDICIONES DE PAGO';
+
+        doc.font('Helvetica-Bold').fontSize(8.5);
+        const kickerH = doc.heightOfString(kickerText, { width: innerW });
+
+        let termsH = 0;
+        if (paymentTermsText) {
+          doc.font('Helvetica').fontSize(9.8);
+          termsH = doc.heightOfString(`Condiciones de pago: ${paymentTermsText}`, {
+            width: innerW,
+            lineGap: 1.5,
+          });
+        }
+
+        let aliasH = 0;
+        if (aliasCbuText) {
+          doc.font('Helvetica-Bold').fontSize(10.5);
+          aliasH = doc.heightOfString(`Alias / CBU: ${aliasCbuText}`, {
+            width: innerW,
+            lineGap: 1.5,
+          });
+        }
+
+        const dividerGap = paymentTermsText && aliasCbuText ? 12 : 0;
+        const paymentCardH =
+          cardPadY +
+          kickerH +
+          6 +
+          termsH +
+          dividerGap +
+          aliasH +
+          cardPadY;
+
+        if (y + paymentCardH > pageBottomLimit && paymentCardH <= pageBottomLimit - 38) {
+          doc.addPage();
+          y = 38;
+        }
+
+        doc
+          .roundedRect(pageLeft, y, contentWidth, paymentCardH, 5)
+          .lineWidth(1.4)
+          .fillAndStroke('#ECFDF5', '#047857');
+
+        let py = y + cardPadY;
+        doc
+          .font('Helvetica-Bold')
+          .fontSize(8.5)
+          .fillColor('#047857')
+          .text(kickerText, pageLeft + cardPadX, py, { width: innerW });
+        py = doc.y + 6;
+
+        if (paymentTermsText) {
+          doc
+            .font('Helvetica-Bold')
+            .fontSize(9.8)
+            .fillColor('#0F172A')
+            .text('Condiciones de pago: ', pageLeft + cardPadX, py, {
+              width: innerW,
+              lineGap: 1.5,
+              continued: true,
+            })
+            .font('Helvetica')
+            .fillColor('#1E293B')
+            .text(paymentTermsText, { width: innerW, lineGap: 1.5 });
+          py = doc.y;
+        }
+
+        if (paymentTermsText && aliasCbuText) {
+          py += 5;
+          doc
+            .moveTo(pageLeft + cardPadX, py)
+            .lineTo(pageRight - cardPadX, py)
+            .lineWidth(0.75)
+            .strokeColor('#A7F3D0')
+            .stroke();
+          py += 6;
+        }
+
+        if (aliasCbuText) {
+          doc
+            .font('Helvetica-Bold')
+            .fontSize(10.5)
+            .fillColor('#065F46')
+            .text('Alias / CBU: ', pageLeft + cardPadX, py, {
+              width: innerW,
+              lineGap: 1.5,
+              continued: true,
+            })
+            .font('Helvetica-Bold')
+            .fillColor('#0F172A')
+            .text(aliasCbuText, { width: innerW, lineGap: 1.5 });
+        }
+
+        y += paymentCardH + 12;
+      }
+
+      // --- Secondary Notes ---
       const noteEntries: Array<{ prefix: string; body: string }> = [];
       if (budget.exclude_materials_note) {
         noteEntries.push({
@@ -623,20 +735,12 @@ export function generateBudgetPdfBuffer(
           body: 'El presente presupuesto corresponde a mano de obra y no incluye materiales, salvo aclaración expresa.',
         });
       }
-      if (budget.show_payment_terms && (budget.payment_terms || profile.alias_cbu)) {
-        const termsBody = `${budget.payment_terms || ''}${
-          profile.alias_cbu
-            ? `${budget.payment_terms ? ' · ' : ''}Alias / CBU: ${profile.alias_cbu}`
-            : ''
-        }`;
-        noteEntries.push({ prefix: 'Condiciones de pago: ', body: termsBody });
-      }
-      if (budget.notes) {
-        noteEntries.push({ prefix: 'Observaciones: ', body: budget.notes });
+      if (String(budget.notes || '').trim()) {
+        noteEntries.push({ prefix: 'Observaciones: ', body: String(budget.notes).trim() });
       }
 
       if (noteEntries.length > 0) {
-        if (y + 42 > pageBottomLimit) {
+        if (y + 34 > pageBottomLimit) {
           doc.addPage();
           y = 38;
         }
@@ -646,10 +750,14 @@ export function generateBudgetPdfBuffer(
           .lineWidth(0.75)
           .strokeColor('#E2E8F0')
           .stroke();
-        y += 10;
+        y += 9;
 
         for (const entry of noteEntries) {
-          if (y + 24 > pageBottomLimit) {
+          doc.font('Helvetica').fontSize(8.6);
+          const entryH = doc.heightOfString(`${entry.prefix}${entry.body}`, {
+            width: contentWidth,
+          });
+          if (y + entryH + 6 > pageBottomLimit) {
             doc.addPage();
             y = 38;
           }

@@ -173,9 +173,50 @@ const styles = StyleSheet.create({
     fontFamily: 'Helvetica-Bold',
     color: '#0F172A',
   },
-  notesBox: {
+  paymentCard: {
     marginTop: 14,
-    paddingTop: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderWidth: 1.5,
+    borderColor: '#047857',
+    borderRadius: 5,
+    backgroundColor: '#ECFDF5',
+  },
+  paymentKicker: {
+    fontSize: 8.5,
+    fontFamily: 'Helvetica-Bold',
+    color: '#047857',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+    marginBottom: 6,
+  },
+  paymentTermsText: {
+    fontSize: 9.8,
+    color: '#1E293B',
+    lineHeight: 1.4,
+  },
+  paymentLabel: {
+    fontFamily: 'Helvetica-Bold',
+    color: '#0F172A',
+  },
+  paymentDivider: {
+    marginVertical: 6,
+    borderBottomWidth: 0.75,
+    borderBottomColor: '#A7F3D0',
+  },
+  paymentAliasLine: {
+    fontSize: 10.5,
+    fontFamily: 'Helvetica-Bold',
+    color: '#0F172A',
+    lineHeight: 1.35,
+  },
+  paymentAliasLabel: {
+    fontFamily: 'Helvetica-Bold',
+    color: '#065F46',
+  },
+  notesBox: {
+    marginTop: 12,
+    paddingTop: 9,
     borderTopWidth: 1,
     borderTopColor: '#E2E8F0',
     gap: 5,
@@ -253,6 +294,11 @@ export function BudgetPdfDocument({ budget, profile }: BudgetPdfProps) {
   const showLogo = profile.plan_tier !== 'free' && Boolean(profile.logo_data_url);
   const showWatermark = profile.plan_tier === 'free';
   const isPricedMaterials = budget.materials_mode === 'with_prices';
+  const paymentTermsText = (budget.payment_terms || '').trim();
+  const aliasCbuText = (profile.alias_cbu || '').trim();
+  const showPaymentCard = Boolean(budget.show_payment_terms && (paymentTermsText || aliasCbuText));
+  const notesText = (budget.notes || '').trim();
+  const hasSecondaryNotes = Boolean(budget.exclude_materials_note || notesText);
   const totals = calculateBudgetTotals({
     items: budget.items,
     materials: budget.materials,
@@ -440,27 +486,47 @@ export function BudgetPdfDocument({ budget, profile }: BudgetPdfProps) {
           )
         )}
 
-        <View style={styles.notesBox}>
-          {budget.exclude_materials_note && (
-            <Text style={styles.noteText} wrap={false}>
-              <Text style={styles.bold}>Materiales: </Text>
-              El presente presupuesto corresponde a mano de obra y no incluye materiales, salvo aclaración expresa.
+        {showPaymentCard && (
+          <View style={styles.paymentCard} wrap={false}>
+            <Text style={styles.paymentKicker}>
+              {paymentTermsText && aliasCbuText
+                ? 'Condiciones de pago y datos de cobro'
+                : aliasCbuText
+                  ? 'Datos de cobro / transferencia'
+                  : 'Condiciones de pago'}
             </Text>
-          )}
-          {budget.show_payment_terms && (budget.payment_terms || profile.alias_cbu) && (
-            <Text style={styles.noteText} wrap={false}>
-              <Text style={styles.bold}>Condiciones de pago: </Text>
-              {budget.payment_terms}
-              {profile.alias_cbu ? ` · Alias / CBU: ${profile.alias_cbu}` : ''}
-            </Text>
-          )}
-          {budget.notes ? (
-            <Text style={styles.noteText} wrap={false}>
-              <Text style={styles.bold}>Observaciones: </Text>
-              {budget.notes}
-            </Text>
-          ) : null}
-        </View>
+            {paymentTermsText ? (
+              <Text style={styles.paymentTermsText}>
+                <Text style={styles.paymentLabel}>Condiciones de pago: </Text>
+                {paymentTermsText}
+              </Text>
+            ) : null}
+            {paymentTermsText && aliasCbuText ? <View style={styles.paymentDivider} /> : null}
+            {aliasCbuText ? (
+              <Text style={styles.paymentAliasLine}>
+                <Text style={styles.paymentAliasLabel}>Alias / CBU: </Text>
+                {aliasCbuText}
+              </Text>
+            ) : null}
+          </View>
+        )}
+
+        {hasSecondaryNotes && (
+          <View style={styles.notesBox}>
+            {budget.exclude_materials_note && (
+              <Text style={styles.noteText} wrap={false}>
+                <Text style={styles.bold}>Materiales: </Text>
+                El presente presupuesto corresponde a mano de obra y no incluye materiales, salvo aclaración expresa.
+              </Text>
+            )}
+            {notesText ? (
+              <Text style={styles.noteText} wrap={false}>
+                <Text style={styles.bold}>Observaciones: </Text>
+                {notesText}
+              </Text>
+            ) : null}
+          </View>
+        )}
 
         {showWatermark && (
           <View style={styles.watermarkOverlay} fixed>

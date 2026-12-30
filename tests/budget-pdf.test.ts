@@ -235,4 +235,47 @@ describe('GET /api/budgets/:id/pdf', () => {
     expect(res.headers['content-type']).toContain('application/json');
     expect(res.body).toEqual({ error: 'No se pudo generar el PDF del presupuesto.' });
   });
+
+  it('debe renderizar correctamente sin bloques vacíos cuando faltan condiciones de pago o alias y paginar limpio con muchos ítems', async () => {
+    const emptyPaymentBudget = buildSampleBudgetRow({
+      payment_terms: '',
+      notes: '',
+      exclude_materials_note: false,
+    }) as any;
+    const emptyAliasProfile = buildSampleProfileRow({ alias_cbu: '' }) as any;
+
+    const bufNoPayment = await budgetPdfService.generateBudgetPdfBuffer(
+      emptyPaymentBudget,
+      emptyAliasProfile
+    );
+    expect(bufNoPayment.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+    expect((bufNoPayment.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length).toBe(1);
+
+    const aliasOnlyProfile = buildSampleProfileRow({ alias_cbu: 'MI.ALIAS.MP' }) as any;
+    const bufAliasOnly = await budgetPdfService.generateBudgetPdfBuffer(
+      emptyPaymentBudget,
+      aliasOnlyProfile
+    );
+    expect(bufAliasOnly.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+    expect((bufAliasOnly.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length).toBe(1);
+
+    const manyItemsBudget = buildSampleBudgetRow({
+      items: Array.from({ length: 18 }, (_, i) => ({
+        id: `it-${i}`,
+        title: `Trabajo eléctrico detallado #${i + 1}`,
+        description: 'Incluye materiales menores, canalización y prueba final.',
+        quantity: 1,
+        unit: 'unidad',
+        unit_price: 25000,
+      })),
+    }) as any;
+    const bufMultiPage = await budgetPdfService.generateBudgetPdfBuffer(
+      manyItemsBudget,
+      aliasOnlyProfile
+    );
+    expect(bufMultiPage.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+    const multiPages = (bufMultiPage.toString('latin1').match(/\/Type\s*\/Page\b/g) || []).length;
+    expect(multiPages).toBeGreaterThanOrEqual(2);
+  });
 });
+
