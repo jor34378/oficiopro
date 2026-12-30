@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, CheckCircle2, Hammer, Lock, Mail, ShieldCheck, User } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Hammer, Lock, Mail, ShieldCheck, User } from 'lucide-react';
 import { api, ApiError, setAuthToken } from '../lib/api';
 import type { AuthUser, Profile } from '../types/budget';
 import type { LegalDocumentTab } from './LegalModal';
@@ -10,6 +10,7 @@ interface AuthScreenProps {
   onAuthenticated: (data: { user: AuthUser; profile: Profile }) => void;
   onNotify: (variant: 'success' | 'error' | 'info', text: string) => void;
   onOpenLegal: (tab: LegalDocumentTab) => void;
+  onBackToLanding?: () => void;
 }
 
 export function AuthScreen({
@@ -18,6 +19,7 @@ export function AuthScreen({
   onAuthenticated,
   onNotify,
   onOpenLegal,
+  onBackToLanding,
 }: AuthScreenProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -76,11 +78,27 @@ export function AuthScreen({
       <div className="mx-auto grid min-h-screen max-w-6xl grid-cols-1 lg:grid-cols-12">
         <div className="flex flex-col justify-between bg-slate-900 px-6 py-8 text-white sm:px-10 lg:col-span-6 lg:py-12">
           <div>
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-600 text-white">
-                <Hammer className="h-5 w-5" />
-              </div>
-              <span className="font-display text-xl font-bold tracking-tight">OficioPro</span>
+            <div className="flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={onBackToLanding}
+                className="flex items-center gap-2.5 text-left"
+              >
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-600 text-white">
+                  <Hammer className="h-5 w-5" />
+                </div>
+                <span className="font-display text-xl font-bold tracking-tight">OficioPro</span>
+              </button>
+              {onBackToLanding && (
+                <button
+                  type="button"
+                  onClick={onBackToLanding}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300 transition-colors hover:text-white"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Volver al inicio</span>
+                </button>
+              )}
             </div>
 
             <div className="mt-8 space-y-4">

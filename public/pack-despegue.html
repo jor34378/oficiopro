@@ -1,0 +1,2595 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Oficio Pro · Pack Despegue — Presupuestos por WhatsApp y presencia en Google</title>
+  <meta
+    name="description"
+    content="Presupuestos rápidos y profesionales en PDF desde WhatsApp, más tu landing de contacto y Google Business Profile con el Pack Despegue ($70.000 ARS pago único). Pensado para oficios, técnicos y consultores en Argentina."
+  />
+  <meta property="og:title" content="Oficio Pro · Pack Despegue ($70.000 ARS pago único)" />
+  <meta
+    property="og:description"
+    content="Landing de contacto + Google Business Profile + 1.er mes de Oficio Pro. Cotizá por audio de WhatsApp y entregá presupuestos prolijos en PDF."
+  />
+  <meta property="og:type" content="website" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --bg: #ffffff;
+      --bg-subtle: #f8fafc;
+      --bg-tint: #ecfdf5;
+      --bg-dark: #0f172a;
+      --bg-dark-elev: #1e293b;
+      --ink: #0f172a;
+      --ink-secondary: #475569;
+      --ink-muted: #64748b;
+      --ink-on-dark: #f8fafc;
+      --ink-on-dark-muted: #cbd5e1;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --border-dark: rgba(255, 255, 255, 0.14);
+      --accent: #047857;
+      --accent-hover: #065f46;
+      --accent-soft: #d1fae5;
+      --accent-ink: #064e3b;
+      --radius-sm: 6px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --max-w: 1160px;
+      --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-body: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-body);
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    img,
+    svg {
+      display: block;
+      max-width: 100%;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: var(--max-w);
+      margin-inline: auto;
+      padding-inline: 20px;
+    }
+
+    @media (min-width: 768px) {
+      .container {
+        padding-inline: 32px;
+      }
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* ================= HEADER ================= */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 64px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 1.125rem;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      color: var(--ink);
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: var(--bg-dark);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .nav-desktop {
+      display: none;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .nav-desktop a {
+      text-decoration: none;
+      font-size: 0.9375rem;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      transition: color 0.15s ease;
+    }
+
+    .nav-desktop a:hover {
+      color: var(--ink);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .menu-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    .header-cta-desktop {
+      display: none;
+    }
+
+    @media (min-width: 900px) {
+      .nav-desktop {
+        display: flex;
+      }
+
+      .menu-toggle {
+        display: none;
+      }
+
+      .header-cta-desktop {
+        display: inline-flex;
+      }
+    }
+
+    .mobile-drawer {
+      display: none;
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+      padding: 16px 20px 24px;
+    }
+
+    .mobile-drawer.is-open {
+      display: block;
+    }
+
+    .mobile-drawer nav {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 16px;
+    }
+
+    .mobile-drawer nav a {
+      padding: 12px 8px;
+      text-decoration: none;
+      font-weight: 500;
+      color: var(--ink);
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* ================= BUTTONS ================= */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 46px;
+      padding: 11px 20px;
+      border-radius: var(--radius-sm);
+      font-weight: 600;
+      font-size: 0.9375rem;
+      text-decoration: none;
+      border: 1px solid transparent;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn-sm {
+      min-height: 40px;
+      padding: 8px 16px;
+      font-size: 0.875rem;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background: var(--bg);
+      color: var(--ink);
+      border-color: var(--border-strong);
+    }
+
+    .btn-secondary:hover {
+      background: var(--bg-subtle);
+      border-color: var(--ink);
+    }
+
+    .btn-dark-surface {
+      background: #ffffff;
+      color: var(--ink);
+    }
+
+    .btn-dark-surface:hover {
+      background: #e2e8f0;
+    }
+
+    .btn-text-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 0;
+      background: none;
+      border: 0;
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 0.9375rem;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+
+    .btn-text-link:hover {
+      color: var(--accent-hover);
+    }
+
+    /* ================= TYPOGRAPHY HELPERS ================= */
+    .eyebrow {
+      font-size: 0.8125rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin: 0 0 12px;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+      font-family: var(--font-display);
+      letter-spacing: -0.025em;
+      margin: 0;
+      color: var(--ink);
+    }
+
+    h1 {
+      font-size: clamp(2.15rem, 4.4vw, 3.5rem);
+      line-height: 1.08;
+      font-weight: 800;
+    }
+
+    h2 {
+      font-size: clamp(1.65rem, 3vw, 2.35rem);
+      line-height: 1.15;
+      font-weight: 800;
+    }
+
+    h3 {
+      font-size: 1.1875rem;
+      line-height: 1.3;
+      font-weight: 700;
+    }
+
+    .section {
+      padding-block: 64px;
+      border-top: 1px solid var(--border);
+    }
+
+    @media (min-width: 768px) {
+      .section {
+        padding-block: 88px;
+      }
+    }
+
+    .section-subtle {
+      background: var(--bg-subtle);
+    }
+
+    .section-header {
+      max-width: 680px;
+      margin-bottom: 40px;
+    }
+
+    .section-lead {
+      margin: 14px 0 0;
+      font-size: 1.0625rem;
+      color: var(--ink-secondary);
+      max-width: 62ch;
+    }
+
+    /* ================= HERO ================= */
+    .hero {
+      padding-block: 40px 64px;
+      background: linear-gradient(180deg, #f8fafc 0%, #ffffff 68%);
+    }
+
+    @media (min-width: 960px) {
+      .hero {
+        padding-block: 64px 88px;
+      }
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 40px;
+      align-items: center;
+    }
+
+    @media (min-width: 960px) {
+      .hero-grid {
+        grid-template-columns: 1.12fr 0.88fr;
+        gap: 48px;
+      }
+    }
+
+    .promo-callout {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 8px 14px;
+      padding: 12px 16px;
+      margin-bottom: 24px;
+      background: var(--bg-tint);
+      border: 1px solid var(--accent-soft);
+      border-radius: var(--radius-sm);
+      color: var(--accent-ink);
+      font-size: 0.9375rem;
+    }
+
+    .promo-callout strong {
+      font-family: var(--font-display);
+      font-weight: 800;
+      color: var(--accent-ink);
+    }
+
+    .promo-callout .promo-price {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .hero-lead {
+      margin: 20px 0 28px;
+      font-size: 1.125rem;
+      line-height: 1.6;
+      color: var(--ink-secondary);
+      max-width: 56ch;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .hero-actions .btn {
+      width: 100%;
+    }
+
+    @media (min-width: 520px) {
+      .hero-actions .btn {
+        width: auto;
+      }
+    }
+
+    .hero-meta {
+      margin-top: 24px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      font-size: 0.875rem;
+      color: var(--ink-muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      align-items: center;
+    }
+
+    .meta-sep {
+      color: var(--border-strong);
+      user-select: none;
+    }
+
+    /* ================= INTERACTIVE AUDIO -> PDF PREVIEW ================= */
+    .demo-panel {
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+
+    .demo-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .demo-toolbar-label {
+      font-size: 0.8125rem;
+      font-weight: 700;
+      color: var(--ink-secondary);
+      letter-spacing: 0.02em;
+    }
+
+    .segmented {
+      display: inline-flex;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    .segmented button {
+      border: 0;
+      background: transparent;
+      padding: 6px 12px;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      min-height: 34px;
+    }
+
+    .segmented button[aria-pressed='true'] {
+      background: var(--bg-dark);
+      color: #ffffff;
+    }
+
+    .demo-body {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .wa-bubble {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+    }
+
+    .wa-bubble-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 0.8125rem;
+      font-weight: 700;
+      color: var(--accent-ink);
+    }
+
+    .wa-wave {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .wa-play-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .wa-bars {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      flex: 1;
+      height: 22px;
+    }
+
+    .wa-bars span {
+      display: block;
+      width: 3px;
+      background: var(--accent);
+      border-radius: 2px;
+      opacity: 0.72;
+    }
+
+    .wa-transcript {
+      margin: 0;
+      font-size: 0.875rem;
+      color: var(--ink);
+      line-height: 1.5;
+    }
+
+    .pdf-preview {
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      background: #ffffff;
+    }
+
+    .pdf-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .pdf-issuer {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 0.95rem;
+      color: var(--ink);
+    }
+
+    .pdf-issuer-sub {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    .pdf-num {
+      text-align: right;
+      font-size: 0.75rem;
+      color: var(--ink-muted);
+    }
+
+    .pdf-num strong {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      color: var(--ink);
+    }
+
+    .pdf-client {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 6px 12px;
+      padding-block: 10px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.8125rem;
+      color: var(--ink-secondary);
+    }
+
+    .pdf-client strong {
+      color: var(--ink);
+    }
+
+    .pdf-lines {
+      padding-block: 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.8125rem;
+    }
+
+    .pdf-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .pdf-row-discount {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .pdf-total {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding-top: 10px;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 1rem;
+      color: var(--ink);
+    }
+
+    .pdf-payment-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-size: 0.78rem;
+      color: var(--ink-secondary);
+    }
+
+    .pdf-payment-box strong {
+      color: var(--ink);
+    }
+
+    .demo-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-subtle);
+      font-size: 0.8125rem;
+      color: var(--ink-muted);
+    }
+
+    /* ================= BENTO BENEFITS ================= */
+    .bento-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    @media (min-width: 768px) {
+      .bento-grid {
+        grid-template-columns: repeat(12, 1fr);
+      }
+
+      .bento-wide {
+        grid-column: span 7;
+      }
+
+      .bento-narrow {
+        grid-column: span 5;
+      }
+    }
+
+    .bento-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .bento-num {
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+
+    .bento-card p {
+      margin: 10px 0 0;
+      color: var(--ink-secondary);
+      font-size: 0.96875rem;
+    }
+
+    .bento-detail-list {
+      list-style: none;
+      padding: 16px 0 0;
+      margin: 4px 0 0;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      font-size: 0.9rem;
+      color: var(--ink);
+    }
+
+    @media (min-width: 560px) {
+      .bento-detail-list {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .bento-detail-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .check-icon {
+      color: var(--accent);
+      flex-shrink: 0;
+      margin-top: 3px;
+    }
+
+    /* ================= PACK DESPEGUE ================= */
+    .pack-layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+      align-items: stretch;
+    }
+
+    @media (min-width: 900px) {
+      .pack-layout {
+        grid-template-columns: 1.05fr 0.95fr;
+        gap: 28px;
+      }
+    }
+
+    .pack-offer {
+      background: var(--bg-dark);
+      color: var(--ink-on-dark);
+      border-radius: var(--radius-lg);
+      padding: 32px 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 28px;
+    }
+
+    @media (min-width: 768px) {
+      .pack-offer {
+        padding: 40px 36px;
+      }
+    }
+
+    .pack-offer h2,
+    .pack-offer h3 {
+      color: #ffffff;
+    }
+
+    .pack-offer .eyebrow {
+      color: #6ee7b7;
+    }
+
+    .pack-price-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 8px 14px;
+      margin-top: 16px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border-dark);
+    }
+
+    .pack-price-amount {
+      font-family: var(--font-display);
+      font-size: clamp(2.25rem, 4vw, 3rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: #ffffff;
+    }
+
+    .pack-price-note {
+      font-size: 0.9375rem;
+      color: var(--ink-on-dark-muted);
+    }
+
+    .pack-deliverables {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .pack-deliverables li {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .pack-deliverables strong {
+      display: block;
+      color: #ffffff;
+      font-size: 1rem;
+      margin-bottom: 2px;
+    }
+
+    .pack-deliverables span {
+      display: block;
+      font-size: 0.925rem;
+      color: var(--ink-on-dark-muted);
+    }
+
+    .pack-month2 {
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 32px 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    @media (min-width: 768px) {
+      .pack-month2 {
+        padding: 40px 36px;
+      }
+    }
+
+    .month2-list {
+      list-style: none;
+      padding: 0;
+      margin: 18px 0 0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .month2-list li {
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.95rem;
+      color: var(--ink-secondary);
+    }
+
+    .month2-list li:last-child {
+      border-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    .month2-list strong {
+      color: var(--ink);
+    }
+
+    .arca-notice {
+      padding: 16px 18px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 0.875rem;
+      color: var(--ink-secondary);
+    }
+
+    .arca-notice strong {
+      color: var(--ink);
+    }
+
+    /* ================= DELIVERED LANDING STRUCTURE ================= */
+    .landing-spec-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    @media (min-width: 900px) {
+      .landing-spec-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 36px;
+      }
+    }
+
+    .spec-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .spec-list li {
+      display: grid;
+      grid-template-columns: 42px 1fr;
+      gap: 12px;
+      padding-block: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .spec-idx {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--accent);
+      padding-top: 2px;
+    }
+
+    .spec-list p {
+      margin: 6px 0 0;
+      font-size: 0.9375rem;
+      color: var(--ink-secondary);
+    }
+
+    .map-showcase {
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .map-showcase-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-subtle);
+    }
+
+    .map-showcase-head strong {
+      font-size: 0.9375rem;
+      color: var(--ink);
+    }
+
+    .map-toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      cursor: pointer;
+    }
+
+    .map-toggle-label input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+    }
+
+    .map-body {
+      padding: 20px;
+    }
+
+    .map-frame-wrap {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: var(--radius-sm);
+      border: 1px dashed var(--border-strong);
+      background: var(--bg-subtle);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      color: var(--ink-secondary);
+    }
+
+    .map-frame-wrap iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+
+    .map-placeholder-title {
+      font-family: var(--font-display);
+      font-weight: 700;
+      color: var(--ink);
+      margin: 10px 0 6px;
+      font-size: 0.95rem;
+    }
+
+    .map-placeholder-coords {
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    .map-placeholder-note {
+      font-size: 0.8125rem;
+      color: var(--ink-muted);
+      max-width: 40ch;
+      margin: 0;
+    }
+
+    .map-hidden-note {
+      display: none;
+      padding: 24px 16px;
+      text-align: center;
+      font-size: 0.9rem;
+      color: var(--ink-secondary);
+      background: var(--bg-subtle);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+    }
+
+    /* ================= PRICING PLANS ================= */
+    .plans-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    @media (min-width: 860px) {
+      .plans-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .plan-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 28px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .plan-card.is-featured {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .plan-tag {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    .plan-price {
+      margin-top: 14px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .plan-price strong {
+      font-family: var(--font-display);
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    .plan-price span {
+      font-size: 0.9rem;
+      color: var(--ink-muted);
+    }
+
+    .plan-desc {
+      margin: 14px 0 0;
+      font-size: 0.9375rem;
+      color: var(--ink-secondary);
+    }
+
+    .plan-features {
+      list-style: none;
+      padding: 0;
+      margin: 18px 0 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 0.9125rem;
+      color: var(--ink);
+    }
+
+    .plan-features li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .plan-card .btn {
+      width: 100%;
+    }
+
+    /* ================= FAQ ACCORDION ================= */
+    .faq-list {
+      max-width: 820px;
+      border-top: 1px solid var(--border);
+    }
+
+    .faq-item {
+      border-bottom: 1px solid var(--border);
+    }
+
+    .faq-trigger {
+      width: 100%;
+      background: transparent;
+      border: 0;
+      padding: 20px 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      text-align: left;
+      font-family: var(--font-display);
+      font-size: 1.0625rem;
+      font-weight: 700;
+      color: var(--ink);
+      min-height: 56px;
+    }
+
+    .faq-trigger:hover {
+      color: var(--accent);
+    }
+
+    .faq-chevron {
+      flex-shrink: 0;
+      color: var(--ink-muted);
+      transition: transform 0.2s ease;
+    }
+
+    .faq-trigger[aria-expanded='true'] .faq-chevron {
+      transform: rotate(180deg);
+      color: var(--accent);
+    }
+
+    .faq-panel {
+      padding: 0 4px 20px;
+      color: var(--ink-secondary);
+      font-size: 0.96875rem;
+      max-width: 68ch;
+    }
+
+    .faq-panel[hidden] {
+      display: none;
+    }
+
+    .faq-panel p {
+      margin: 0;
+    }
+
+    /* ================= TERMS SUMMARY ================= */
+    .terms-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    @media (min-width: 768px) {
+      .terms-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .terms-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 24px;
+    }
+
+    .terms-box ul {
+      margin: 12px 0 0;
+      padding-left: 18px;
+      color: var(--ink-secondary);
+      font-size: 0.925rem;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .terms-box strong {
+      color: var(--ink);
+    }
+
+    /* ================= FINAL CTA ================= */
+    .final-cta {
+      background: var(--bg-dark);
+      color: var(--ink-on-dark);
+      padding-block: 64px;
+    }
+
+    .final-cta-inner {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      align-items: flex-start;
+      justify-content: space-between;
+    }
+
+    @media (min-width: 820px) {
+      .final-cta-inner {
+        flex-direction: row;
+        align-items: center;
+      }
+    }
+
+    .final-cta h2 {
+      color: #ffffff;
+      max-width: 24ch;
+    }
+
+    .final-cta p {
+      margin: 10px 0 0;
+      color: var(--ink-on-dark-muted);
+      max-width: 54ch;
+    }
+
+    /* ================= FOOTER ================= */
+    .site-footer {
+      background: var(--bg);
+      border-top: 1px solid var(--border);
+      padding-block: 36px;
+      font-size: 0.875rem;
+      color: var(--ink-muted);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px 28px;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px 24px;
+      align-items: center;
+    }
+
+    .footer-links a,
+    .footer-links button {
+      background: none;
+      border: 0;
+      padding: 0;
+      color: var(--ink-secondary);
+      text-decoration: none;
+      font-size: 0.875rem;
+    }
+
+    .footer-links a:hover,
+    .footer-links button:hover {
+      color: var(--ink);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* ================= DIALOG / MODAL ================= */
+    dialog.modal {
+      width: min(720px, calc(100vw - 32px));
+      max-height: calc(100vh - 48px);
+      padding: 0;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      color: var(--ink);
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+    }
+
+    dialog.modal::backdrop {
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(2px);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      background: var(--bg);
+    }
+
+    .modal-close {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-body {
+      padding: 24px;
+      overflow-y: auto;
+      font-size: 0.9375rem;
+      color: var(--ink-secondary);
+    }
+
+    .modal-body h4 {
+      font-size: 1rem;
+      margin: 20px 0 8px;
+      color: var(--ink);
+    }
+
+    .modal-body h4:first-child {
+      margin-top: 0;
+    }
+
+    .modal-body p,
+    .modal-body ul {
+      margin: 0 0 12px;
+    }
+
+    .modal-body ul {
+      padding-left: 18px;
+    }
+
+    .modal-foot {
+      padding: 16px 24px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+      background: var(--bg-subtle);
+    }
+
+    /* Sample PDF sheet inside modal */
+    .sample-sheet {
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 22px;
+      background: #ffffff;
+      color: var(--ink);
+    }
+
+    .sample-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0;
+      font-size: 0.85rem;
+    }
+
+    .sample-table th,
+    .sample-table td {
+      text-align: left;
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sample-table th:last-child,
+    .sample-table td:last-child {
+      text-align: right;
+    }
+
+    .sample-table th {
+      color: var(--ink-muted);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+  </style>
+</head>
+<body>
+  <!-- ================= TOP BAR ================= -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#inicio" class="brand" aria-label="Oficio Pro Inicio">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="8" y1="13" x2="16" y2="13" />
+            <line x1="8" y1="17" x2="13" y2="17" />
+          </svg>
+        </span>
+        <span>Oficio Pro</span>
+      </a>
+
+      <nav class="nav-desktop" aria-label="Navegación principal">
+        <a href="#beneficios">Beneficios</a>
+        <a href="#pack-despegue">Pack Despegue</a>
+        <a href="#landing-incluida">Tu web</a>
+        <a href="#planes">Planes</a>
+        <a href="#preguntas">Preguntas</a>
+      </nav>
+
+      <div class="header-actions">
+        <a
+          class="btn btn-primary btn-sm header-cta-desktop"
+          data-wa-cta="header"
+          href="https://wa.me/54911XXXXXXXX"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Hablar por WhatsApp
+        </a>
+        <button
+          type="button"
+          class="menu-toggle"
+          id="menu-toggle"
+          aria-expanded="false"
+          aria-controls="mobile-drawer"
+          aria-label="Abrir menú de navegación"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-drawer" id="mobile-drawer">
+      <nav aria-label="Navegación móvil">
+        <a href="#beneficios">Beneficios</a>
+        <a href="#pack-despegue">Pack Despegue ($70.000)</a>
+        <a href="#landing-incluida">Qué incluye tu landing</a>
+        <a href="#planes">Planes</a>
+        <a href="#preguntas">Preguntas frecuentes</a>
+        <a href="#terminos">Términos de uso</a>
+      </nav>
+      <a
+        class="btn btn-primary"
+        style="width: 100%;"
+        data-wa-cta="header"
+        href="https://wa.me/54911XXXXXXXX"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Pedir Pack Despegue por WhatsApp
+      </a>
+    </div>
+  </header>
+
+  <main id="inicio">
+    <!-- ================= 1. HERO ================= -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="promo-callout" role="note">
+            <strong>Pack Despegue</strong>
+            <span class="promo-price">$70.000 ARS pago único</span>
+            <span>Landing + Google Business Profile + 1.er mes de Oficio Pro</span>
+          </div>
+
+          <h1>Presupuestos prolijos por WhatsApp y tu oficio visible en Google.</h1>
+
+          <p class="hero-lead">
+            Mandás un audio después de ver el trabajo y en segundos tenés un presupuesto en PDF listo para enviar.
+            Pensado para electricistas, plomeros, gasistas, técnicos en refrigeración, Higiene y Seguridad,
+            mantenimiento y consultores independientes en Argentina.
+          </p>
+
+          <div class="hero-actions">
+            <a
+              class="btn btn-primary"
+              data-wa-cta="pack"
+              href="https://wa.me/54911XXXXXXXX"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Quiero el Pack Despegue
+            </a>
+            <a class="btn btn-secondary" href="#planes">
+              Ver planes y cómo funciona
+            </a>
+          </div>
+
+          <div class="hero-meta">
+            <span>Sin permanencia</span>
+            <span class="meta-sep" aria-hidden="true">·</span>
+            <span>Sin planillas ni sistemas complicados</span>
+            <span class="meta-sep" aria-hidden="true">·</span>
+            <button type="button" class="btn-text-link" data-sample-pdf>
+              Ver ejemplo de PDF real
+            </button>
+          </div>
+        </div>
+
+        <!-- Interactive Audio -> PDF Demo -->
+        <aside class="demo-panel" aria-label="Demostración de audio a presupuesto PDF">
+          <div class="demo-toolbar">
+            <span class="demo-toolbar-label">Así se arma tu presupuesto</span>
+            <div class="segmented" role="group" aria-label="Elegir perfil de ejemplo">
+              <button type="button" id="demo-btn-persona" aria-pressed="true">Persona física</button>
+              <button type="button" id="demo-btn-empresa" aria-pressed="false">Empresa / SRL</button>
+            </div>
+          </div>
+
+          <div class="demo-body">
+            <div class="wa-bubble">
+              <div class="wa-bubble-head">
+                <span>Audio enviado a Oficio Pro</span>
+                <span class="mono" id="demo-audio-dur">0:14</span>
+              </div>
+              <div class="wa-wave" aria-hidden="true">
+                <span class="wa-play-icon">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                    <polygon points="6 4 20 12 6 20 6 4" />
+                  </svg>
+                </span>
+                <div class="wa-bars">
+                  <span style="height: 8px"></span><span style="height: 16px"></span><span style="height: 11px"></span>
+                  <span style="height: 20px"></span><span style="height: 14px"></span><span style="height: 9px"></span>
+                  <span style="height: 18px"></span><span style="height: 22px"></span><span style="height: 12px"></span>
+                  <span style="height: 15px"></span><span style="height: 19px"></span><span style="height: 10px"></span>
+                  <span style="height: 17px"></span><span style="height: 13px"></span><span style="height: 8px"></span>
+                  <span style="height: 15px"></span><span style="height: 11px"></span><span style="height: 18px"></span>
+                </div>
+              </div>
+              <p class="wa-transcript" id="demo-transcript">
+                “Presupuesto para Juan Pérez en Caballito, DNI 32.450.118. Cambio de 4 térmicas y tablero principal,
+                $180.000 de mano de obra, hacele $20.000 de descuento por pago en efectivo. Agendame la visita el martes
+                a las 10.”
+              </p>
+            </div>
+
+            <div class="pdf-preview">
+              <div class="pdf-top">
+                <div>
+                  <div class="pdf-issuer" id="demo-issuer">Martín Gómez · Electricidad</div>
+                  <div class="pdf-issuer-sub" id="demo-issuer-sub">Matrícula COPIME · CABA y GBA</div>
+                </div>
+                <div class="pdf-num">
+                  Presupuesto
+                  <strong id="demo-number">#0042</strong>
+                </div>
+              </div>
+
+              <div class="pdf-client">
+                <span>Cliente: <strong id="demo-client">Juan Pérez</strong></span>
+                <span class="mono" id="demo-doc">DNI 32.450.118</span>
+              </div>
+
+              <div class="pdf-lines">
+                <div class="pdf-row">
+                  <span id="demo-item-label">Cambio de 4 térmicas + tablero principal</span>
+                  <span class="mono" id="demo-subtotal">$180.000</span>
+                </div>
+                <div class="pdf-row pdf-row-discount">
+                  <span id="demo-discount-label">Descuento aplicado</span>
+                  <span class="mono" id="demo-discount">- $20.000</span>
+                </div>
+              </div>
+
+              <div class="pdf-total">
+                <span>Total final</span>
+                <span class="mono" id="demo-total">$160.000</span>
+              </div>
+
+              <div class="pdf-payment-box">
+                <strong>Cobro y transferencia:</strong>
+                <span id="demo-payment">50% al confirmar · Alias: MARTIN.ELEC.MP</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="demo-footer">
+            <span>Visita agendada en Google Calendar</span>
+            <button type="button" class="btn-text-link" data-sample-pdf>
+              Abrir PDF completo
+            </button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ================= 2. BENEFICIOS ================= -->
+    <section class="section section-subtle" id="beneficios">
+      <div class="container">
+        <div class="section-header">
+          <p class="eyebrow">Por qué cotizar mejor</p>
+          <h2>Respondés antes que la competencia y pasás un presupuesto que da confianza.</h2>
+          <p class="section-lead">
+            Cuando el cliente pide precio, el que manda un presupuesto claro primero suele cerrar el trabajo.
+            Oficio Pro transforma lo que ya hacés por WhatsApp en un documento prolijo sin perder tu noche en la compu.
+          </p>
+        </div>
+
+        <div class="bento-grid">
+          <article class="bento-card bento-wide">
+            <div>
+              <div class="bento-num">01</div>
+              <h3>De audio de WhatsApp a PDF prolijo en segundos</h3>
+              <p>
+                Contás el trabajo como si le hablaras a un colega. El sistema ordena los ítems, calcula subtotal,
+                descuentos y total, y te devuelve un PDF A4 con tu encabezado y tus datos de cobro destacados.
+              </p>
+            </div>
+            <ul class="bento-detail-list">
+              <li>
+                <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                <span>DNI o CUIT del cliente opcional</span>
+              </li>
+              <li>
+                <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                <span>Descuento fijo ($) o porcentual (%)</span>
+              </li>
+              <li>
+                <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                <span>Nombre flexible: persona o empresa / razón social</span>
+              </li>
+              <li>
+                <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                <span>Alias y condiciones de pago bien visibles</span>
+              </li>
+            </ul>
+          </article>
+
+          <article class="bento-card bento-narrow">
+            <div>
+              <div class="bento-num">02</div>
+              <h3>Agenda ordenada sin papelitos</h3>
+              <p>
+                En el mismo mensaje podés pedir que agende la visita o el inicio de obra en tu calendario.
+                Menos olvidos, menos idas y vueltas por horario y todos tus clientes en un solo historial.
+              </p>
+            </div>
+          </article>
+
+          <article class="bento-card bento-narrow">
+            <div>
+              <div class="bento-num">03</div>
+              <h3>Ahorrás horas todas las semanas</h3>
+              <p>
+                Terminás la visita, mandás un audio desde la camioneta o el colectivo y te olvidás.
+                No hace falta abrir Excel ni volver a redactar lo mismo a las diez de la noche.
+              </p>
+            </div>
+          </article>
+
+          <article class="bento-card bento-wide">
+            <div>
+              <div class="bento-num">04</div>
+              <h3>Imagen formal para particulares, consorcios y empresas</h3>
+              <p>
+                Un presupuesto numerado, con detalle claro de mano de obra, materiales, validez y condiciones de pago
+                te diferencia de un mensaje suelto en chat y te abre la puerta a clientes más grandes: administraciones,
+                locales y pymes que exigen documentación ordenada.
+              </p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 3. PACK DESPEGUE ================= -->
+    <section class="section" id="pack-despegue">
+      <div class="container">
+        <div class="section-header">
+          <p class="eyebrow">Promoción lanzamiento</p>
+          <h2>Pack Despegue: salís a la cancha con todo armado por un único pago.</h2>
+          <p class="section-lead">
+            En lugar de pagar por separado a un diseñador, a alguien que configure Google y a una herramienta de
+            presupuestos, resolvés las tres cosas juntas y sin letra chica.
+          </p>
+        </div>
+
+        <div class="pack-layout">
+          <div class="pack-offer">
+            <div>
+              <p class="eyebrow">Pago único · Sin gastos ocultos</p>
+              <h3>Todo lo que incluye el Pack Despegue</h3>
+              <div class="pack-price-row">
+                <span class="pack-price-amount tabular">$70.000</span>
+                <span class="pack-price-note">ARS · pago único inicial</span>
+              </div>
+
+              <ul class="pack-deliverables" style="margin-top: 24px;">
+                <li>
+                  <svg class="check-icon" style="color: #6ee7b7;" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                  <div>
+                    <strong>1. Landing page de contacto</strong>
+                    <span>Tu página profesional lista para pasar por WhatsApp, Instagram o vincular en Google, adaptada al celular.</span>
+                  </div>
+                </li>
+                <li>
+                  <svg class="check-icon" style="color: #6ee7b7;" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                  <div>
+                    <strong>2. Alta u optimización de Google Business Profile</strong>
+                    <span>Dejamos prolija tu ficha en Google Maps y buscador: rubros, zonas de trabajo, horarios, descripción y link a tu web.</span>
+                  </div>
+                </li>
+                <li>
+                  <svg class="check-icon" style="color: #6ee7b7;" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                  <div>
+                    <strong>3. Primer mes de Oficio Pro incluido</strong>
+                    <span>Empezás a armar presupuestos en PDF desde WhatsApp y la web desde el primer día, con acompañamiento inicial.</span>
+                  </div>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <a
+                class="btn btn-dark-surface"
+                style="width: 100%;"
+                data-wa-cta="pack"
+                href="https://wa.me/54911XXXXXXXX"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Reservar Pack Despegue por WhatsApp
+              </a>
+            </div>
+          </div>
+
+          <div class="pack-month2">
+            <div>
+              <p class="eyebrow">Transparencia total</p>
+              <h3>¿Qué pasa a partir del mes 2?</h3>
+              <ul class="month2-list">
+                <li>
+                  <strong>Tu web y tu Google Business Profile quedan para vos.</strong>
+                  No los perdés ni quedás atado a una suscripción mensual para mantener tu presencia online.
+                </li>
+                <li>
+                  <strong>La renovación de Oficio Pro es 100% opcional.</strong>
+                  Al terminar el primer mes elegís lo que mejor te sirva según tu volumen de trabajo:
+                  <br />
+                  <span class="mono">Free $0</span> (5 presupuestos web / 3 por WhatsApp al mes) ·
+                  <span class="mono">Pro $30.000/mes</span> ·
+                  <span class="mono">Business $70.000/mes</span> (hasta 3 técnicos).
+                </li>
+                <li>
+                  <strong>Cambios o cancelación sin vueltas.</strong>
+                  Si un mes bajás a Free o dejás de usar el bot, lo hacés sin penalidades.
+                </li>
+              </ul>
+            </div>
+
+            <div class="arca-notice">
+              <strong>Aclaración importante sobre facturación:</strong> Oficio Pro genera presupuestos y comprobantes
+              internos en PDF. La <strong>facturación fiscal conectada con ARCA</strong> está planificada para
+              <strong>Fase 2</strong> y no forma parte de esta etapa.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 4. QUÉ INCLUYE LA LANDING ENTREGADA ================= -->
+    <section class="section section-subtle" id="landing-incluida">
+      <div class="container">
+        <div class="section-header">
+          <p class="eyebrow">Tu página de contacto</p>
+          <h2>Qué incluyen las landings que entregamos.</h2>
+          <p class="section-lead">
+            Una página clara, rápida en 4G y pensada para que el cliente entienda qué hacés y te escriba en dos toques,
+            sin rellenos que distraigan.
+          </p>
+        </div>
+
+        <div class="landing-spec-grid">
+          <ol class="spec-list">
+            <li>
+              <span class="spec-idx">01</span>
+              <div>
+                <h3>Servicios y zonas de cobertura</h3>
+                <p>Lista clara de los trabajos que realizás, urgencias o abonos de mantenimiento y barrios o localidades donde atendés.</p>
+              </div>
+            </li>
+            <li>
+              <span class="spec-idx">02</span>
+              <div>
+                <h3>Quiénes somos y credenciales</h3>
+                <p>Tu presentación como profesional independiente o equipo, años de experiencia, matrícula (si aplica) y clientes con los que trabajás.</p>
+              </div>
+            </li>
+            <li>
+              <span class="spec-idx">03</span>
+              <div>
+                <h3>Contacto y botón directo a WhatsApp</h3>
+                <p>Botón visible con mensaje prearmado para que te consulten al instante, además de teléfono, horario y correo si usás.</p>
+              </div>
+            </li>
+            <li>
+              <span class="spec-idx">04</span>
+              <div>
+                <h3>Mapa de Google embebido (opcional)</h3>
+                <p>Si tenés taller, local comercial u oficina con atención presencial, sumamos el mapa interactivo con tus coordenadas para que lleguen sin perderse.</p>
+              </div>
+            </li>
+          </ol>
+
+          <!-- Optional Google Maps preview widget -->
+          <div class="map-showcase">
+            <div class="map-showcase-head">
+              <strong>Bloque opcional de ubicación</strong>
+              <label class="map-toggle-label">
+                <input type="checkbox" id="map-toggle" checked />
+                <span>Mostrar mapa (atención en local)</span>
+              </label>
+            </div>
+            <div class="map-body">
+              <div id="map-container" class="map-frame-wrap">
+                <!-- Se reemplaza automáticamente por el iframe si configurás CONFIG.googleMapsEmbedUrl -->
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color: var(--accent);">
+                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                  <circle cx="12" cy="10" r="3" />
+                </svg>
+                <div class="map-placeholder-title" id="map-label-display">Mapa de Google embebido (opcional)</div>
+                <div class="map-placeholder-coords" id="map-coords-display">-34.6037, -58.3816</div>
+                <p class="map-placeholder-note">
+                  Si trabajás solo a domicilio, este bloque se omite y mostramos tus zonas de cobertura. Si tenés local,
+                  embebemos tu ubicación exacta de Google Maps.
+                </p>
+              </div>
+              <div id="map-hidden-note" class="map-hidden-note">
+                Modo servicio a domicilio: sin mapa embebido. Se muestran tus zonas de cobertura (ej. CABA y Zona Oeste)
+                y el acceso directo a WhatsApp.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 5. PLANES ================= -->
+    <section class="section" id="planes">
+      <div class="container">
+        <div class="section-header">
+          <p class="eyebrow">Planes de Oficio Pro</p>
+          <h2>Elegís el plan según cuántos presupuestos mandás por mes.</h2>
+          <p class="section-lead">
+            Podés arrancar con el Pack Despegue (que ya trae el primer mes incluido) o suscribirte directamente a Oficio Pro.
+            Precios en pesos argentinos, sin permanencia.
+          </p>
+        </div>
+
+        <div class="plans-grid">
+          <article class="plan-card">
+            <div>
+              <div class="plan-tag">Para probar</div>
+              <h3>Free</h3>
+              <div class="plan-price">
+                <strong class="tabular">$0</strong>
+                <span>/ mes</span>
+              </div>
+              <p class="plan-desc">Ideal para probar la herramienta o mantener tu cuenta activa en meses tranquilos.</p>
+              <ul class="plan-features">
+                <li>
+                  <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12" /></svg>
+                  <span>Hasta <strong>5 presupuestos web</strong> por mes</span>
+                </li>
+                <li>
+                  <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12" /></svg>
+                  <span>Hasta <strong>3 presupuestos por WhatsApp</strong> por mes</span>
+                </li>
+                <li>
+                  <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12" /></svg>
+                  <span>PDF A4 con DNI/CUIT, descuentos y alias</span>
+                </li>
+              </ul>
+            </div>
+            <a
+              class="btn btn-secondary"
+              data-wa-cta="free"
+              href="https://wa.me/54911XXXXXXXX"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Consultar por Plan Free
+            </a>
+          </article>
+
+          <article class="plan-card is-featured">
+            <div>
+              <div class="plan-tag">Más elegido</div>
+              <h3>Pro</h3>
+              <div class="plan-price">
+                <strong class="tabular">$30.000</strong>
+                <span>ARS / mes</span>
+              </div>
+              <p class="plan-desc">Para el profesional independiente que cotiza todas las semanas y quiere velocidad.</p>
+              <ul class="plan-features">
+                <li>
+                  <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12" /></svg>
+                  <span>Presupuestos por WhatsApp (audio y texto) + panel web</span>
+                </li>
+                <li>
+                  <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12" /></svg>
+                  <span>PDF personalizado (persona física o razón social)</span>
+                </li>
+                <li>
+                  <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12" /></svg>
+                  <span>Agenda de visitas y seguimiento de presupuestos</span>
+                </li>
+                <li>
+                  <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12" /></svg>
+                  <span>1.er mes incluido si entrás con Pack Despegue</span>
+                </li>
+              </ul>
+            </div>
+            <a
+              class="btn btn-primary"
+              data-wa-cta="pro"
+              href="https://wa.me/54911XXXXXXXX"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Quiero el Plan Pro
+            </a>
+          </article>
+
+          <article class="plan-card">
+            <div>
+              <div class="plan-tag">Equipos y cuadrillas</div>
+              <h3>Business</h3>
+              <div class="plan-price">
+                <strong class="tabular">$70.000</strong>
+                <span>ARS / mes</span>
+              </div>
+              <p class="plan-desc">Pensado para estudios, contratistas y servicios técnicos con varios técnicos en calle.</p>
+              <ul class="plan-features">
+                <li>
+                  <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12" /></svg>
+                  <span><strong>Hasta 3 técnicos</strong> operando bajo la misma empresa</span>
+                </li>
+                <li>
+                  <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12" /></svg>
+                  <span>Encabezado corporativo / razón social unificado</span>
+                </li>
+                <li>
+                  <svg class="check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12" /></svg>
+                  <span>Prioridad de soporte y configuración asistida</span>
+                </li>
+              </ul>
+            </div>
+            <a
+              class="btn btn-secondary"
+              data-wa-cta="business"
+              href="https://wa.me/54911XXXXXXXX"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Consultar por Business
+            </a>
+          </article>
+        </div>
+
+        <p style="margin-top: 20px; font-size: 0.875rem; color: var(--ink-muted);">
+          Todos los planes emiten presupuestos y comprobantes no fiscales. La integración de facturación fiscal ARCA
+          llegará en Fase 2.
+        </p>
+      </div>
+    </section>
+
+    <!-- ================= 6. PREGUNTAS FRECUENTES ================= -->
+    <section class="section section-subtle" id="preguntas">
+      <div class="container">
+        <div class="section-header">
+          <p class="eyebrow">Preguntas frecuentes</p>
+          <h2>Lo que nos preguntan antes de arrancar.</h2>
+        </div>
+
+        <div class="faq-list">
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="true" aria-controls="faq-1">
+              <span>¿Cuánto tarda en aparecer mi perfil en Google y cómo funcionan las reseñas?</span>
+              <svg class="faq-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
+            </button>
+            <div class="faq-panel" id="faq-1">
+              <p>
+                Google suele verificar y mostrar un perfil nuevo o actualizado en un plazo de entre algunos días y 2 a 4
+                semanas, dependiendo de la verificación que pida Google para tu rubro y zona. Nosotros lo dejamos completo y
+                prolijo, y te pasamos el link directo para que le pidas reseñas reales a tus clientes después de cada trabajo:
+                las buenas reseñas constantes son lo que más ayuda a ganar visibilidad con el tiempo. No prometemos “primer
+                puesto garantizado” porque el algoritmo depende 100% de Google.
+              </p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-2">
+              <span>¿Necesito comprar un dominio .com.ar en NIC Argentina?</span>
+              <svg class="faq-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
+            </button>
+            <div class="faq-panel" id="faq-2" hidden>
+              <p>
+                No es obligatorio para arrancar: podemos publicar tu landing en una dirección lista para compartir desde el
+                primer día. Si querés tu propio dominio <strong>.com.ar</strong> (por ejemplo <em>tunombre.com.ar</em>),
+                te guiamos para registrarlo a tu nombre en NIC Argentina (con el arancel oficial anual de NIC) y lo
+                conectamos a tu página para que siempre seas el titular.
+              </p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-3">
+              <span>¿Hay contrato o permanencia? ¿Qué pasa si al mes 2 no quiero seguir pagando?</span>
+              <svg class="faq-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
+            </button>
+            <div class="faq-panel" id="faq-3" hidden>
+              <p>
+                Cero permanencia. Tu landing de contacto y tu perfil de Google Business Profile quedan para vos.
+                Respecto de Oficio Pro, al mes 2 podés pasar al plan Free ($0, con 5 presupuestos web y 3 por WhatsApp al mes),
+                continuar en Pro ($30.000/mes) o Business ($70.000/mes), o cancelar cuando quieras.
+              </p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-4">
+              <span>¿Puedo poner el nombre de mi empresa o razón social en los presupuestos?</span>
+              <svg class="faq-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
+            </button>
+            <div class="faq-panel" id="faq-4" hidden>
+              <p>
+                Sí. El encabezado es totalmente flexible: podés figurar con tu nombre y apellido (persona física) o con el
+                nombre comercial / razón social de tu empresa o consultora, e incluir el DNI o CUIT de tu cliente y descuentos
+                en pesos o porcentaje cuando lo necesites.
+              </p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-5">
+              <span>¿Oficio Pro emite facturas oficiales de ARCA?</span>
+              <svg class="faq-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
+            </button>
+            <div class="faq-panel" id="faq-5" hidden>
+              <p>
+                Todavía no. Hoy Oficio Pro genera presupuestos y comprobantes no fiscales en PDF. La facturación fiscal
+                integrada con ARCA está planificada para Fase 2.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 7. TÉRMINOS Y CONDICIONES (RESUMEN + MODAL) ================= -->
+    <section class="section" id="terminos">
+      <div class="container">
+        <div class="section-header">
+          <p class="eyebrow">Reglas claras</p>
+          <h2>Términos y condiciones de uso (resumen).</h2>
+          <p class="section-lead">
+            Preferimos explicar el alcance real desde el principio para trabajar tranquilos y sin malentendidos.
+          </p>
+        </div>
+
+        <div class="terms-grid">
+          <div class="terms-box">
+            <h3>Alcance de la landing y Google Business Profile</h3>
+            <ul>
+              <li>
+                Las landings entregadas son <strong>páginas informativas y de contacto</strong> (servicios, quiénes somos,
+                WhatsApp y mapa opcional). No incluyen tiendas online / e-commerce complejo, pasarelas de pago a medida ni
+                sistemas con login propio.
+              </li>
+              <li>
+                El alta y optimización de Google Business Profile sigue buenas prácticas, pero
+                <strong>no garantiza posicionamiento ni un puesto específico en Google</strong>, ya que los resultados
+                dependen de factores externos (competencia local, reseñas y políticas de Google).
+              </li>
+              <li>
+                Si elegís dominio propio <strong>.com.ar</strong>, el arancel oficial de registro y renovación ante NIC
+                Argentina corre a tu nombre.
+              </li>
+            </ul>
+          </div>
+
+          <div class="terms-box">
+            <h3>Condiciones de uso del bot de WhatsApp</h3>
+            <ul>
+              <li>
+                <strong>Uso razonable (fair-use):</strong> el servicio opera según los cupos de tu plan y puede aplicar
+                colas o límites de velocidad (throttling) en horarios pico para mantener estabilidad para todos los usuarios.
+              </li>
+              <li>
+                <strong>Servicios de terceros:</strong> no garantizamos disponibilidad 24/7 ininterrumpida ante caídas,
+                cambios o restricciones de plataformas externas como Meta (WhatsApp), Google o, a futuro, ARCA.
+              </li>
+              <li>
+                <strong>Revisión humana obligatoria:</strong> antes de enviar cualquier presupuesto al cliente o emitir
+                comprobantes/facturas, es responsabilidad del profesional revisar montos, descuentos, ítems y datos del
+                cliente (DNI/CUIT).
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-secondary" id="open-terms-modal">
+          Leer términos y condiciones completos
+        </button>
+      </div>
+    </section>
+
+    <!-- ================= FINAL CTA ================= -->
+    <section class="final-cta">
+      <div class="container final-cta-inner">
+        <div>
+          <h2>¿Arrancamos con tu Pack Despegue?</h2>
+          <p>
+            Escribinos por WhatsApp, contanos cuál es tu oficio y tu zona, y te mostramos cómo quedaría tu presupuesto
+            y tu página de contacto.
+          </p>
+        </div>
+        <a
+          class="btn btn-primary"
+          data-wa-cta="pack"
+          href="https://wa.me/54911XXXXXXXX"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Escribir ahora por WhatsApp
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong style="color: var(--ink); font-family: var(--font-display);">Oficio Pro</strong>
+        <span> · Presupuestos por WhatsApp y presencia digital para oficios en Argentina.</span>
+      </div>
+      <div class="footer-links">
+        <a href="#pack-despegue">Pack Despegue</a>
+        <a href="#planes">Planes</a>
+        <a href="#preguntas">Preguntas</a>
+        <button type="button" id="footer-terms-btn">Términos y condiciones</button>
+        <a
+          data-wa-cta="footer"
+          href="https://wa.me/54911XXXXXXXX"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          WhatsApp
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ================= MODAL: TÉRMINOS COMPLETOS ================= -->
+  <dialog class="modal" id="terms-modal" aria-labelledby="terms-modal-title">
+    <div class="modal-head">
+      <h3 id="terms-modal-title">Términos y condiciones de uso — Oficio Pro y Pack Despegue</h3>
+      <button type="button" class="modal-close" data-close-modal aria-label="Cerrar ventana">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <h4>1. Alcance del Pack Despegue y de las landings entregadas</h4>
+      <p>
+        El Pack Despegue ($70.000 ARS pago único) incluye el diseño y publicación de una landing page estática informativa
+        y de contacto (secciones clásicas: Servicios, Quiénes somos, Contacto, botón de WhatsApp y mapa de Google embebido
+        opcional), la asistencia de alta u optimización de Google Business Profile y el primer mes del servicio Oficio Pro.
+      </p>
+      <p>
+        La landing entregada tiene carácter estrictamente informativo y de contacto. No incluye desarrollo de tiendas online
+        (e-commerce), carritos de compra, sistemas de turnos complejos, integraciones ERP ni mantenimiento evolutivo ilimitado
+        posterior a la entrega aprobada.
+      </p>
+
+      <h4>2. Google Business Profile y dominios</h4>
+      <p>
+        La verificación de Google Business Profile depende de los controles vigentes de Google (video, código o validación
+        comercial) y la titularidad de la cuenta corresponde siempre al cliente. Oficio Pro no garantiza posiciones, cantidad
+        de consultas ni permanencia en los resultados de búsqueda.
+      </p>
+      <p>
+        En caso de utilizar un dominio <strong>.com.ar</strong>, el registro y renovación anual ante NIC Argentina se realizan
+        a nombre del cliente y bajo su titularidad.
+      </p>
+
+      <h4>3. Condiciones de uso del bot de WhatsApp (Oficio Pro)</h4>
+      <ul>
+        <li>
+          <strong>Fair-use y cupos:</strong> el uso del asistente por WhatsApp y de la aplicación web está sujeto a los cupos
+          del plan contratado (Free, Pro o Business) y a políticas de uso razonable que pueden incluir colas de procesamiento o
+          limitación de tasa (throttling) en horarios pico para preservar la estabilidad del servicio.
+        </li>
+        <li>
+          <strong>Disponibilidad y terceros:</strong> si bien trabajamos para mantener el servicio operativo, no se garantiza
+          disponibilidad 24/7 ininterrumpida frente a cortes, mantenimientos o cambios de políticas/APIs de proveedores de
+          terceros (incluyendo Meta/WhatsApp Cloud API, Google Calendar/Maps o, en futuras etapas, ARCA).
+        </li>
+        <li>
+          <strong>Revisión humana obligatoria:</strong> los textos y cálculos generados a partir de audios o mensajes de texto
+          pueden contener errores de interpretación. Es obligación exclusiva del usuario verificar montos, cantidades,
+          descuentos, condiciones de pago y datos del cliente (nombre, DNI/CUIT) antes de enviar un presupuesto o emitir
+          cualquier comprobante o factura.
+        </li>
+      </ul>
+
+      <h4>4. Renovación opcional y facturación fiscal</h4>
+      <p>
+        Al finalizar el primer mes incluido en el Pack Despegue, el cliente conserva su landing page y su perfil de Google
+        Business Profile sin obligación de renovar Oficio Pro. La continuidad en planes pagos (Pro o Business) es mensual y
+        cancelable en cualquier momento. Oficio Pro no emite comprobantes fiscales oficiales actualmente; la integración con
+        ARCA se encuentra prevista para Fase 2.
+      </p>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-primary btn-sm" data-close-modal>Entendido</button>
+    </div>
+  </dialog>
+
+  <!-- ================= MODAL: EJEMPLO DE PDF (FALLBACK SI NO SE CONFIGURA URL EXTERNA) ================= -->
+  <dialog class="modal" id="pdf-modal" aria-labelledby="pdf-modal-title">
+    <div class="modal-head">
+      <h3 id="pdf-modal-title">Ejemplo de presupuesto PDF generado con Oficio Pro</h3>
+      <button type="button" class="modal-close" data-close-modal aria-label="Cerrar ejemplo">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="sample-sheet">
+        <div class="pdf-top">
+          <div>
+            <div class="pdf-issuer" style="font-size: 1.05rem;">Martín Gómez · Instalaciones Eléctricas</div>
+            <div class="pdf-issuer-sub">Matrícula profesional · Caballito, CABA · Tel: 11-5555-0192</div>
+          </div>
+          <div class="pdf-num">
+            PRESUPUESTO
+            <strong>N.º 0042</strong>
+            <span>Validez: 7 días</span>
+          </div>
+        </div>
+
+        <div class="pdf-client">
+          <span>Cliente: <strong>Juan Pérez</strong> · Caballito</span>
+          <span class="mono">DNI 32.450.118</span>
+        </div>
+
+        <table class="sample-table">
+          <thead>
+            <tr>
+              <th>Detalle del trabajo</th>
+              <th>Importe</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Recambio de 4 llaves térmicas bipolares + revisión de disyuntor</td>
+              <td class="mono">$140.000</td>
+            </tr>
+            <tr>
+              <td>Prolijado de tablero principal e identificación de circuitos</td>
+              <td class="mono">$40.000</td>
+            </tr>
+            <tr>
+              <td style="color: var(--accent); font-weight: 600;">Descuento por pago en efectivo</td>
+              <td class="mono" style="color: var(--accent); font-weight: 600;">- $20.000</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="pdf-total" style="font-size: 1.125rem;">
+          <span>Total final (ARS)</span>
+          <span class="mono">$160.000</span>
+        </div>
+
+        <div class="pdf-payment-box" style="margin-top: 16px; background: #ecfdf5; border-color: #a7f3d0;">
+          <strong>Condiciones de pago y cobro:</strong> 50% al confirmar fecha de trabajo, 50% al finalizar.
+          <br />
+          <strong>Alias transferencia:</strong> <span class="mono">MARTIN.ELEC.MP</span>
+        </div>
+
+        <p style="margin: 14px 0 0; font-size: 0.78rem; color: var(--ink-muted);">
+          Documento no válido como factura fiscal. Presupuesto generado con Oficio Pro.
+        </p>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <a
+        class="btn btn-primary btn-sm"
+        data-wa-cta="pack"
+        href="https://wa.me/54911XXXXXXXX"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Quiero presupuestar así
+      </a>
+      <button type="button" class="btn btn-secondary btn-sm" data-close-modal>Cerrar</button>
+    </div>
+  </dialog>
+
+  <script>
+    /* =========================================================================
+       CONFIGURACIÓN RÁPIDA (editá estos valores antes de subir a producción)
+       ========================================================================= */
+    const CONFIG = {
+      // Reemplazá con tu número de WhatsApp en formato internacional sin "+" ni espacios.
+      // Ejemplo Argentina CABA: '5491123456789'
+      whatsappNumber: '54911XXXXXXXX',
+
+      // Link a un PDF real de ejemplo (ej: 'https://tudominio.com/ejemplo-presupuesto.pdf').
+      // Si lo dejás vacío o en '#ejemplo-pdf', abre la vista previa interactiva integrada.
+      samplePdfUrl: '#ejemplo-pdf',
+
+      // OPCIONAL: pegá aquí el "src" del iframe de Google Maps ("Insertar un mapa")
+      // Ejemplo: 'https://www.google.com/maps/embed?pb=!1m18!...'
+      googleMapsEmbedUrl: '',
+
+      // Etiqueta y coordenadas de ejemplo mientras no se cargue un iframe real
+      googleMapsLabel: 'Mapa de Google embebido (opcional)',
+      googleMapsCoords: '-34.6037, -58.3816 · Caballito, CABA (placeholder)',
+
+      // Mensajes prearmados de WhatsApp según el botón que toque el interesado
+      whatsappMessages: {
+        header: 'Hola! Quiero consultar por Oficio Pro y el Pack Despegue ($70.000).',
+        pack: 'Hola! Me interesa el Pack Despegue ($70.000 pago único: landing + Google Business Profile + 1.er mes de Oficio Pro). Mi oficio y zona son: ',
+        free: 'Hola! Quiero probar el Plan Free de Oficio Pro (5 presupuestos web / 3 por WhatsApp).',
+        pro: 'Hola! Quiero info para activar el Plan Pro de Oficio Pro ($30.000/mes).',
+        business: 'Hola! Quiero consultar por el Plan Business de Oficio Pro ($70.000/mes hasta 3 técnicos).',
+        footer: 'Hola! Te escribo desde la web de Oficio Pro para hacer una consulta.'
+      }
+    };
+
+    /* ================= 1. WHATSAPP CTA LINKS ================= */
+    (function initWhatsAppLinks() {
+      const cleanNumber = String(CONFIG.whatsappNumber || '').replace(/[^\d]/g, '');
+      const targetNumber = cleanNumber.length >= 8 ? cleanNumber : '5491100000000';
+
+      document.querySelectorAll('[data-wa-cta]').forEach((el) => {
+        const key = el.getAttribute('data-wa-cta') || 'header';
+        const msg = CONFIG.whatsappMessages[key] || CONFIG.whatsappMessages.header;
+        el.setAttribute(
+          'href',
+          'https://wa.me/' + targetNumber + '?text=' + encodeURIComponent(msg)
+        );
+      });
+    })();
+
+    /* ================= 2. MOBILE NAVIGATION ================= */
+    (function initMobileMenu() {
+      const toggle = document.getElementById('menu-toggle');
+      const drawer = document.getElementById('mobile-drawer');
+      if (!toggle || !drawer) return;
+
+      toggle.addEventListener('click', () => {
+        const isOpen = drawer.classList.toggle('is-open');
+        toggle.setAttribute('aria-expanded', String(isOpen));
+      });
+
+      drawer.querySelectorAll('a').forEach((link) => {
+        link.addEventListener('click', () => {
+          drawer.classList.remove('is-open');
+          toggle.setAttribute('aria-expanded', 'false');
+        });
+      });
+    })();
+
+    /* ================= 3. INTERACTIVE AUDIO -> PDF DEMO ================= */
+    (function initDemoSwitcher() {
+      const profiles = {
+        persona: {
+          dur: '0:14',
+          transcript:
+            '“Presupuesto para Juan Pérez en Caballito, DNI 32.450.118. Cambio de 4 térmicas y tablero principal, $180.000 de mano de obra, hacele $20.000 de descuento por pago en efectivo. Agendame la visita el martes a las 10.”',
+          issuer: 'Martín Gómez · Electricidad',
+          issuerSub: 'Matrícula profesional · CABA y GBA',
+          number: '#0042',
+          client: 'Juan Pérez',
+          doc: 'DNI 32.450.118',
+          itemLabel: 'Cambio de 4 térmicas + tablero principal',
+          subtotal: '$180.000',
+          discountLabel: 'Descuento fijo aplicado',
+          discount: '- $20.000',
+          total: '$160.000',
+          payment: '50% al confirmar · Alias: MARTIN.ELEC.MP'
+        },
+        empresa: {
+          dur: '0:18',
+          transcript:
+            '“Presupuesto para Consorcio Av. Rivadavia 4820, CUIT 30-71458290-9. Relevamiento anual de Higiene y Seguridad e informe de puesta a tierra, $350.000, aplicá 10% de descuento por abono. Agendá inspección el jueves a las 9.”',
+          issuer: 'Seguridad Laboral Sur S.R.L.',
+          issuerSub: 'Consultora en Higiene y Seguridad · CUIT 30-71900211-4',
+          number: '#0118',
+          client: 'Consorcio Av. Rivadavia 4820',
+          doc: 'CUIT 30-71458290-9',
+          itemLabel: 'Relevamiento HyS + informe puesta a tierra',
+          subtotal: '$350.000',
+          discountLabel: 'Descuento (10%)',
+          discount: '- $35.000',
+          total: '$315.000',
+          payment: 'Transferencia a 10 días · Alias: SEGSUR.SRL.BANCO'
+        }
+      };
+
+      const btnPersona = document.getElementById('demo-btn-persona');
+      const btnEmpresa = document.getElementById('demo-btn-empresa');
+      if (!btnPersona || !btnEmpresa) return;
+
+      function applyProfile(key) {
+        const data = profiles[key];
+        if (!data) return;
+        document.getElementById('demo-audio-dur').textContent = data.dur;
+        document.getElementById('demo-transcript').textContent = data.transcript;
+        document.getElementById('demo-issuer').textContent = data.issuer;
+        document.getElementById('demo-issuer-sub').textContent = data.issuerSub;
+        document.getElementById('demo-number').textContent = data.number;
+        document.getElementById('demo-client').textContent = data.client;
+        document.getElementById('demo-doc').textContent = data.doc;
+        document.getElementById('demo-item-label').textContent = data.itemLabel;
+        document.getElementById('demo-subtotal').textContent = data.subtotal;
+        document.getElementById('demo-discount-label').textContent = data.discountLabel;
+        document.getElementById('demo-discount').textContent = data.discount;
+        document.getElementById('demo-total').textContent = data.total;
+        document.getElementById('demo-payment').textContent = data.payment;
+
+        btnPersona.setAttribute('aria-pressed', String(key === 'persona'));
+        btnEmpresa.setAttribute('aria-pressed', String(key === 'empresa'));
+      }
+
+      btnPersona.addEventListener('click', () => applyProfile('persona'));
+      btnEmpresa.addEventListener('click', () => applyProfile('empresa'));
+    })();
+
+    /* ================= 4. OPTIONAL GOOGLE MAPS EMBED ================= */
+    (function initOptionalMap() {
+      const mapToggle = document.getElementById('map-toggle');
+      const mapContainer = document.getElementById('map-container');
+      const mapHiddenNote = document.getElementById('map-hidden-note');
+      const labelEl = document.getElementById('map-label-display');
+      const coordsEl = document.getElementById('map-coords-display');
+
+      if (!mapToggle || !mapContainer || !mapHiddenNote) return;
+
+      if (CONFIG.googleMapsEmbedUrl && CONFIG.googleMapsEmbedUrl.startsWith('https://')) {
+        mapContainer.innerHTML = '';
+        mapContainer.style.padding = '0';
+        mapContainer.style.borderStyle = 'solid';
+        const iframe = document.createElement('iframe');
+        iframe.src = CONFIG.googleMapsEmbedUrl;
+        iframe.loading = 'lazy';
+        iframe.referrerPolicy = 'no-referrer-when-downgrade';
+        iframe.title = CONFIG.googleMapsLabel || 'Ubicación en Google Maps';
+        mapContainer.appendChild(iframe);
+      } else {
+        if (labelEl) labelEl.textContent = CONFIG.googleMapsLabel;
+        if (coordsEl) coordsEl.textContent = CONFIG.googleMapsCoords;
+      }
+
+      mapToggle.addEventListener('change', () => {
+        const show = mapToggle.checked;
+        mapContainer.style.display = show ? 'flex' : 'none';
+        mapHiddenNote.style.display = show ? 'none' : 'block';
+      });
+    })();
+
+    /* ================= 5. FAQ ACCORDION ================= */
+    (function initFaq() {
+      const triggers = document.querySelectorAll('.faq-trigger');
+      triggers.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const expanded = btn.getAttribute('aria-expanded') === 'true';
+          const panelId = btn.getAttribute('aria-controls');
+          const panel = panelId ? document.getElementById(panelId) : null;
+          btn.setAttribute('aria-expanded', String(!expanded));
+          if (panel) panel.hidden = expanded;
+        });
+      });
+    })();
+
+    /* ================= 6. MODALS (TÉRMINOS + EJEMPLO PDF) ================= */
+    (function initModals() {
+      const termsModal = document.getElementById('terms-modal');
+      const pdfModal = document.getElementById('pdf-modal');
+
+      function openDialog(dlg) {
+        if (!dlg) return;
+        if (typeof dlg.showModal === 'function') {
+          dlg.showModal();
+        } else {
+          dlg.setAttribute('open', 'open');
+        }
+      }
+
+      function closeDialog(dlg) {
+        if (!dlg) return;
+        if (typeof dlg.close === 'function') {
+          dlg.close();
+        } else {
+          dlg.removeAttribute('open');
+        }
+      }
+
+      [termsModal, pdfModal].forEach((dlg) => {
+        if (!dlg) return;
+        dlg.querySelectorAll('[data-close-modal]').forEach((btn) => {
+          btn.addEventListener('click', () => closeDialog(dlg));
+        });
+        dlg.addEventListener('click', (event) => {
+          if (event.target === dlg) closeDialog(dlg);
+        });
+      });
+
+      const openTermsBtn = document.getElementById('open-terms-modal');
+      const footerTermsBtn = document.getElementById('footer-terms-btn');
+      if (openTermsBtn) openTermsBtn.addEventListener('click', () => openDialog(termsModal));
+      if (footerTermsBtn) footerTermsBtn.addEventListener('click', () => openDialog(termsModal));
+
+      document.querySelectorAll('[data-sample-pdf]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const customUrl = (CONFIG.samplePdfUrl || '').trim();
+          if (customUrl && customUrl !== '#ejemplo-pdf') {
+            const a = document.createElement('a');
+            a.href = customUrl;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.click();
+          } else {
+            openDialog(pdfModal);
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

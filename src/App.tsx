@@ -17,6 +17,7 @@ import { BudgetForm } from './components/BudgetForm';
 import { BudgetSummary } from './components/BudgetSummary';
 import { BudgetsView } from './components/BudgetsView';
 import { CatalogView } from './components/CatalogView';
+import { LandingPage } from './components/LandingPage';
 import { LegalModal, type LegalDocumentTab } from './components/LegalModal';
 import { MaterialsView } from './components/MaterialsView';
 import { NumbersView } from './components/NumbersView';
@@ -38,16 +39,35 @@ import {
 type NavTab = 'presupuestos' | 'catalogo' | 'materiales' | 'numeros' | 'ajustes';
 type BudgetSubView = 'list' | 'create' | 'edit' | 'summary';
 
+type PublicView = 'landing' | 'auth';
+
 function resolvePathToState(pathname: string): {
+  publicView: PublicView;
   authMode: 'login' | 'register';
   tab: NavTab;
 } {
-  if (pathname.startsWith('/register')) return { authMode: 'register', tab: 'presupuestos' };
-  if (pathname.startsWith('/catalogo')) return { authMode: 'login', tab: 'catalogo' };
-  if (pathname.startsWith('/materiales')) return { authMode: 'login', tab: 'materiales' };
-  if (pathname.startsWith('/numeros')) return { authMode: 'login', tab: 'numeros' };
-  if (pathname.startsWith('/ajustes')) return { authMode: 'login', tab: 'ajustes' };
-  return { authMode: 'login', tab: 'presupuestos' };
+  if (pathname.startsWith('/register')) {
+    return { publicView: 'auth', authMode: 'register', tab: 'presupuestos' };
+  }
+  if (pathname.startsWith('/login')) {
+    return { publicView: 'auth', authMode: 'login', tab: 'presupuestos' };
+  }
+  if (pathname.startsWith('/presupuestos')) {
+    return { publicView: 'auth', authMode: 'login', tab: 'presupuestos' };
+  }
+  if (pathname.startsWith('/catalogo')) {
+    return { publicView: 'auth', authMode: 'login', tab: 'catalogo' };
+  }
+  if (pathname.startsWith('/materiales')) {
+    return { publicView: 'auth', authMode: 'login', tab: 'materiales' };
+  }
+  if (pathname.startsWith('/numeros')) {
+    return { publicView: 'auth', authMode: 'login', tab: 'numeros' };
+  }
+  if (pathname.startsWith('/ajustes')) {
+    return { publicView: 'auth', authMode: 'login', tab: 'ajustes' };
+  }
+  return { publicView: 'landing', authMode: 'login', tab: 'presupuestos' };
 }
 
 export default function App() {
@@ -56,6 +76,7 @@ export default function App() {
   const [bootLoading, setBootLoading] = useState(true);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [publicView, setPublicView] = useState<PublicView>(initial.publicView);
   const [authMode, setAuthMode] = useState<'login' | 'register'>(initial.authMode);
 
   const [activeTab, setActiveTab] = useState<NavTab>(initial.tab);
@@ -192,6 +213,7 @@ export default function App() {
   useEffect(() => {
     function handlePopState() {
       const resolved = resolvePathToState(window.location.pathname);
+      setPublicView(resolved.publicView);
       setAuthMode(resolved.authMode);
       setActiveTab(resolved.tab);
       setBudgetSubView('list');
@@ -228,7 +250,8 @@ export default function App() {
     setBudgets([]);
     setCatalog([]);
     setMobileMenuOpen(false);
-    navigatePath('/login');
+    setPublicView('landing');
+    navigatePath('/');
     notify('info', 'Cerraste sesión.');
   }
 
@@ -451,16 +474,33 @@ export default function App() {
   if (!user || !profile) {
     return (
       <>
-        <AuthScreen
-          mode={authMode}
-          onSwitchMode={(m) => {
-            setAuthMode(m);
-            navigatePath(m === 'register' ? '/register' : '/login');
-          }}
-          onAuthenticated={handleAuthenticated}
-          onNotify={notify}
-          onOpenLegal={(tab) => setLegalModalTab(tab)}
-        />
+        {publicView === 'landing' ? (
+          <LandingPage
+            onGoToAuth={(m) => {
+              setAuthMode(m);
+              setPublicView('auth');
+              navigatePath(m === 'register' ? '/register' : '/login');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenLegal={(tab) => setLegalModalTab(tab)}
+          />
+        ) : (
+          <AuthScreen
+            mode={authMode}
+            onSwitchMode={(m) => {
+              setAuthMode(m);
+              navigatePath(m === 'register' ? '/register' : '/login');
+            }}
+            onAuthenticated={handleAuthenticated}
+            onNotify={notify}
+            onOpenLegal={(tab) => setLegalModalTab(tab)}
+            onBackToLanding={() => {
+              setPublicView('landing');
+              navigatePath('/');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
         <LegalModal
           open={legalModalTab !== null}
           initialTab={legalModalTab ?? 'terms'}
