@@ -29,7 +29,7 @@ export const LANDING_CONFIG = {
     (import.meta.env.VITE_WHATSAPP_NUMBER as string | undefined)?.trim() || '5491167542220',
 
   // Link fijo al PDF real de ejemplo servido desde /public
-  samplePdfUrl: '/assets/aistudio/Presupuesto_P-2026-031_Carpinter_a_Armando_6c014190.pdf',
+  samplePdfUrl: '/assets/aistudio/Presupuesto_P-2026-032_Carpinter_a_Armando_a8703c3f.pdf',
 
   // OPCIONAL: pegá aquí el "src" del iframe de Google Maps ("Insertar un mapa")
   // Ejemplo: 'https://www.google.com/maps/embed?pb=!1m18!...'
