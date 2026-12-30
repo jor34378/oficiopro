@@ -26,11 +26,10 @@ import type { LegalDocumentTab } from './LegalModal';
 export const LANDING_CONFIG = {
   // Número de WhatsApp en formato internacional sin "+" ni espacios (ej: '5491123456789')
   whatsappNumber:
-    (import.meta.env.VITE_WHATSAPP_NUMBER as string | undefined)?.trim() || '54911XXXXXXXX',
+    (import.meta.env.VITE_WHATSAPP_NUMBER as string | undefined)?.trim() || '5491167542220',
 
-  // Link a un PDF real de ejemplo (ej: 'https://tudominio.com/ejemplo-presupuesto.pdf').
-  // Si queda en '#ejemplo-pdf' o vacío, abre la vista previa A4 integrada en la página.
-  samplePdfUrl: '#ejemplo-pdf',
+  // Link fijo al PDF real de ejemplo servido desde /public
+  samplePdfUrl: '/assets/aistudio/Presupuesto_P-2026-031_Carpinter_a_Armando_6c014190.pdf',
 
   // OPCIONAL: pegá aquí el "src" del iframe de Google Maps ("Insertar un mapa")
   // Ejemplo: 'https://www.google.com/maps/embed?pb=!1m18!...'

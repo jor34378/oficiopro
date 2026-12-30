@@ -396,12 +396,21 @@ export function generateBudgetPdfBuffer(
 
       const totalsBoxW = contentWidth * 0.54;
       const totalsBoxX = pageRight - totalsBoxW;
+      const totalsPadX = 10;
+      const totalsGap = 10;
+      const totalsInnerW = totalsBoxW - totalsPadX * 2;
+      const totalsValueW = Math.max(82, totalsInnerW * 0.34);
+      const totalsLabelW = totalsInnerW - totalsValueW - totalsGap;
+      const totalsLabelX = totalsBoxX + totalsPadX;
+      const totalsValueX = totalsLabelX + totalsLabelW + totalsGap;
       const hasAnticipo = Number(budget.anticipo_monto) > 0;
 
       doc.font('Helvetica').fontSize(8.8);
-      const totalsLinesHeights = totalsLines.map((line) =>
-        Math.max(15, doc.heightOfString(line.label, { width: totalsBoxW * 0.6 }) + 4)
-      );
+      const totalsLinesHeights = totalsLines.map((line) => {
+        const labelH = doc.heightOfString(line.label, { width: totalsLabelW, lineGap: 1.5 });
+        const valueH = doc.heightOfString(line.value, { width: totalsValueW });
+        return Math.max(15, labelH, valueH) + 5;
+      });
       const totalsLinesTotalH = totalsLinesHeights.reduce((acc, h) => acc + h, 0);
       const totalsBoxH = 14 + totalsLinesTotalH + 28 + (hasAnticipo ? 18 : 0);
 
@@ -418,44 +427,39 @@ export function generateBudgetPdfBuffer(
       let ty = y + 10;
       totalsLines.forEach((line, idx) => {
         doc.font('Helvetica').fontSize(8.8).fillColor('#334155');
-        doc.text(line.label, totalsBoxX + 10, ty, { width: totalsBoxW * 0.6 });
-        doc.text(line.value, totalsBoxX + 10 + totalsBoxW * 0.6, ty, {
-          width: totalsBoxW * 0.4 - 20,
+        doc.text(line.label, totalsLabelX, ty, { width: totalsLabelW, lineGap: 1.5 });
+        doc.text(line.value, totalsValueX, ty, {
+          width: totalsValueW,
           align: 'right',
         });
         ty += totalsLinesHeights[idx];
       });
 
       doc
-        .moveTo(totalsBoxX + 10, ty + 1)
-        .lineTo(totalsBoxX + totalsBoxW - 10, ty + 1)
+        .moveTo(totalsLabelX, ty + 1)
+        .lineTo(totalsBoxX + totalsBoxW - totalsPadX, ty + 1)
         .lineWidth(0.8)
         .strokeColor('#94A3B8')
         .stroke();
       ty += 7;
 
       doc.font('Helvetica-Bold').fontSize(11.5).fillColor('#0F172A');
-      doc.text('TOTAL', totalsBoxX + 10, ty, { width: totalsBoxW * 0.45 });
-      doc.text(formatPdfMoney(totals.total, currency), totalsBoxX + 10 + totalsBoxW * 0.45, ty, {
-        width: totalsBoxW * 0.55 - 20,
+      doc.text('TOTAL', totalsLabelX, ty, { width: totalsLabelW });
+      doc.text(formatPdfMoney(totals.total, currency), totalsValueX, ty, {
+        width: totalsValueW,
         align: 'right',
       });
       ty += 19;
 
       if (hasAnticipo) {
         doc.font('Helvetica').fontSize(8.8).fillColor('#334155');
-        doc.text('Seña / Anticipo sugerido', totalsBoxX + 10, ty, {
-          width: totalsBoxW * 0.6,
+        doc.text('Seña / Anticipo sugerido', totalsLabelX, ty, {
+          width: totalsLabelW,
         });
-        doc.text(
-          formatPdfMoney(Number(budget.anticipo_monto), currency),
-          totalsBoxX + 10 + totalsBoxW * 0.6,
-          ty,
-          {
-            width: totalsBoxW * 0.4 - 20,
-            align: 'right',
-          }
-        );
+        doc.text(formatPdfMoney(Number(budget.anticipo_monto), currency), totalsValueX, ty, {
+          width: totalsValueW,
+          align: 'right',
+        });
       }
 
       y += totalsBoxH + 14;

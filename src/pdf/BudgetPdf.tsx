@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   totalsBox: {
-    width: '48%',
+    width: '54%',
     borderWidth: 1,
     borderColor: '#CBD5E1',
     borderRadius: 4,
@@ -158,13 +158,25 @@ const styles = StyleSheet.create({
   totalLine: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 4,
+    alignItems: 'flex-start',
+    marginBottom: 5,
     fontSize: 9,
     color: '#334155',
+  },
+  totalLabel: {
+    flex: 1,
+    paddingRight: 10,
+    lineHeight: 1.3,
+  },
+  totalValue: {
+    width: 88,
+    flexShrink: 0,
+    textAlign: 'right',
   },
   grandTotalLine: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'flex-start',
     marginTop: 5,
     paddingTop: 6,
     borderTopWidth: 1,
@@ -392,44 +404,48 @@ export function BudgetPdfDocument({ budget, profile }: BudgetPdfProps) {
         <View style={styles.totalsWrap} wrap={false}>
           <View style={styles.totalsBox}>
             <View style={styles.totalLine}>
-              <Text>Subtotal Mano de Obra / Trabajos</Text>
-              <Text>{formatMoney(totals.labor_subtotal, currency)}</Text>
+              <Text style={styles.totalLabel}>Subtotal Mano de Obra / Trabajos</Text>
+              <Text style={styles.totalValue}>{formatMoney(totals.labor_subtotal, currency)}</Text>
             </View>
             {totals.discount > 0 && (
               <>
                 <View style={styles.totalLine}>
-                  <Text>
+                  <Text style={styles.totalLabel}>
                     Descuento s/ Mano de Obra
                     {budget.discount_reason ? ` (${budget.discount_reason})` : ''}
                   </Text>
-                  <Text>-{formatMoney(totals.discount, currency)}</Text>
+                  <Text style={styles.totalValue}>-{formatMoney(totals.discount, currency)}</Text>
                 </View>
                 <View style={styles.totalLine}>
-                  <Text>Mano de Obra neta</Text>
-                  <Text>{formatMoney(totals.labor_net, currency)}</Text>
+                  <Text style={styles.totalLabel}>Mano de Obra neta</Text>
+                  <Text style={styles.totalValue}>{formatMoney(totals.labor_net, currency)}</Text>
                 </View>
               </>
             )}
             {isPricedMaterials && (
               <View style={styles.totalLine}>
-                <Text>Subtotal Materiales</Text>
-                <Text>{formatMoney(totals.materials_subtotal, currency)}</Text>
+                <Text style={styles.totalLabel}>Subtotal Materiales</Text>
+                <Text style={styles.totalValue}>
+                  {formatMoney(totals.materials_subtotal, currency)}
+                </Text>
               </View>
             )}
             {budget.incluir_iva && (
               <View style={styles.totalLine}>
-                <Text>IVA (21%)</Text>
-                <Text>{formatMoney(totals.iva_amount, currency)}</Text>
+                <Text style={styles.totalLabel}>IVA (21%)</Text>
+                <Text style={styles.totalValue}>{formatMoney(totals.iva_amount, currency)}</Text>
               </View>
             )}
             <View style={styles.grandTotalLine}>
-              <Text>TOTAL</Text>
-              <Text>{formatMoney(totals.total, currency)}</Text>
+              <Text style={styles.totalLabel}>TOTAL</Text>
+              <Text style={styles.totalValue}>{formatMoney(totals.total, currency)}</Text>
             </View>
             {budget.anticipo_monto > 0 && (
               <View style={[styles.totalLine, { marginTop: 6, marginBottom: 0 }]}>
-                <Text>Seña / Anticipo sugerido</Text>
-                <Text>{formatMoney(budget.anticipo_monto, currency)}</Text>
+                <Text style={styles.totalLabel}>Seña / Anticipo sugerido</Text>
+                <Text style={styles.totalValue}>
+                  {formatMoney(budget.anticipo_monto, currency)}
+                </Text>
               </View>
             )}
           </View>
